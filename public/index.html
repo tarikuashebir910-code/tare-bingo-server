@@ -1,0 +1,234 @@
+﻿<!doctype html>
+<html lang="am">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ታሬ ቢንጎ - Auto Bingo</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,sans-serif;background:#071a11;color:#f2f7f4;padding:12px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:#103021;padding:12px;border-radius:12px}
+    .stakes{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+    button{border:0;border-radius:10px;padding:9px 13px;font-weight:700;cursor:pointer}
+    .stake-btn{background:#184530;color:#fff}.stake-btn.active{background:#22c55e;color:#042412}
+    .panel{display:grid;grid-template-columns:1.2fr 1fr;gap:10px;margin-bottom:10px}
+    .box{background:#103021;padding:12px;border-radius:12px}
+    .ball{font-size:36px;font-weight:900;color:#fde047;line-height:1.1}
+    .banner{background:#163d2b;border:1px solid #22c55e;padding:10px 12px;border-radius:10px;margin-bottom:10px;font-weight:700}
+    .picker-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+    input{background:#071a11;color:#fff;border:1px solid #2b5e46;border-radius:8px;padding:8px 10px;width:150px}
+    .cartela-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(54px,1fr));gap:5px;max-height:240px;overflow:auto;background:#0a2217;padding:8px;border-radius:10px}
+    .c-btn{padding:8px 4px;font-size:12px;background:#184530;color:#e6f4ec;border-radius:7px}
+    .c-btn.mine{background:#eab308;color:#111}
+    .c-btn.taken{background:#3b1d24;color:#fca5a5;cursor:not-allowed;opacity:.75}
+    .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:10px}
+    .card{background:#103021;padding:10px;border-radius:12px}
+    .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:8px}
+    .cell{background:#071a11;padding:9px 0;text-align:center;border-radius:6px;font-weight:700;font-size:13px}
+    .cell.marked{background:#22c55e;color:#042412}
+    .msg{min-height:20px;color:#fde047;margin:6px 0;font-weight:700}
+    @media(max-width:680px){.panel{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <div class="top">
+    <div><b>🎯 ታሬ ቢንጎ</b> <span id="userInfo"></span> | ዙር #<b id="roundId">1</b></div>
+    <div>💰 <b id="balance">0.00</b> Birr | 📱 <span id="depPhone">0973703656</span></div>
+  </div>
+
+  <div class="stakes" id="stakes"></div>
+
+  <div class="panel">
+    <div class="box">
+      <div>ሁኔታ: <b id="status">waiting</b> | ቆጠራ: <b id="countdown">20</b>s</div>
+      <div>የተያዙ ካርቴላዎች: <b id="takenCount">0</b>/600 | ሽልማት (80%): <b id="prize">0.00</b> Birr</div>
+      <div class="msg" id="msg"></div>
+    </div>
+    <div class="box">
+      <div>የተጠራ ቁጥር (Server Auto):</div>
+      <div class="ball" id="lastNum">-</div>
+      <div id="calledList" style="font-size:12px;opacity:.9;word-break:break-word;margin-top:4px"></div>
+    </div>
+  </div>
+
+  <div class="banner" id="winnerBanner" style="display:none"></div>
+
+  <div class="box">
+    <div class="picker-bar">
+      <b>ካርቴላ ምረጥ (1 - 600):</b>
+      <input id="searchNo" type="number" min="1" max="600" placeholder="ቁጥር ፈልግ..." />
+      <button class="stake-btn" onclick="jumpToCard()">ግባ</button>
+      <button class="stake-btn" onclick="pickRandomFree()">🎲 በዘፈቀደ ምረጥ</button>
+    </div>
+    <div class="cartela-grid" id="cartelaGrid"></div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <script>
+    const TOTAL_CARDS = 600;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+    const socket = io();
+
+    let currentStake = 5;
+    let myId = null;
+    let room = {
+      roundId: 1, status: 'waiting', countdown: 20,
+      takenCards: {}, players: {}, calledNumbers: [], prizePool: 0, winners: []
+    };
+
+    const devId = localStorage.getItem('tare_dev_id') || ('dev_' + Math.floor(100000 + Math.random() * 900000));
+    localStorage.setItem('tare_dev_id', devId);
+
+    const stakesEl = document.getElementById('stakes');
+    [5, 10, 20, 50, 100].forEach(s => {
+      const b = document.createElement('button');
+      b.className = 'stake-btn' + (s === currentStake ? ' active' : '');
+      b.textContent = s + ' Birr';
+      b.onclick = () => {
+        currentStake = s;
+        document.querySelectorAll('.stake-btn').forEach(el => {
+          if (el.textContent.endsWith(' Birr')) el.classList.toggle('active', el.textContent === s + ' Birr');
+        });
+        socket.emit('join_room', s);
+      };
+      stakesEl.appendChild(b);
+    });
+
+    const cartelaGrid = document.getElementById('cartelaGrid');
+    const cartelaButtons = [];
+    for (let i = 1; i <= TOTAL_CARDS; i++) {
+      const btn = document.createElement('button');
+      btn.className = 'c-btn';
+      btn.id = 'c_' + i;
+      btn.textContent = '#' + i;
+      btn.onclick = () => socket.emit('select_card', { stake: currentStake, cardNumber: i });
+      cartelaGrid.appendChild(btn);
+      cartelaButtons.push(btn);
+    }
+
+    function jumpToCard() {
+      const n = Number(document.getElementById('searchNo').value);
+      if (n >= 1 && n <= TOTAL_CARDS) {
+        const el = document.getElementById('c_' + n);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function pickRandomFree() {
+      const free = [];
+      for (let i = 1; i <= TOTAL_CARDS; i++) if (!room.takenCards[i]) free.push(i);
+      if (!free.length) return showMsg('ሁሉም ካርቴላዎች ተይዘዋል።');
+      const pick = free[Math.floor(Math.random() * free.length)];
+      socket.emit('select_card', { stake: currentStake, cardNumber: pick });
+    }
+
+    function showMsg(t) { document.getElementById('msg').textContent = t; }
+
+    function renderCartelaStates() {
+      const locked = room.status === 'playing' || room.status === 'finished';
+      for (let i = 1; i <= TOTAL_CARDS; i++) {
+        const btn = cartelaButtons[i - 1];
+        const owner = room.takenCards[i];
+        btn.className = 'c-btn';
+        btn.disabled = locked;
+        if (owner) {
+          btn.disabled = true;
+          btn.classList.add(String(owner.telegramId) === myId ? 'mine' : 'taken');
+        }
+      }
+    }
+
+    function renderMyCards() {
+      const calledSet = new Set(room.calledNumbers || []);
+      const me = room.players && room.players[myId];
+      const cards = (me && me.cards) || [];
+      const wrap = document.getElementById('cards');
+      wrap.innerHTML = '';
+      cards.forEach(card => {
+        const div = document.createElement('div');
+        div.className = 'card';
+        div.innerHTML = `<b>ካርቴላ #${card.number}</b>`;
+        const grid = document.createElement('div');
+        grid.className = 'grid';
+        card.grid.flat().forEach(val => {
+          const c = document.createElement('div');
+          c.className = 'cell' + (val === 'FREE' || calledSet.has(val) ? ' marked' : '');
+          c.textContent = val;
+          grid.appendChild(c);
+        });
+        div.appendChild(grid);
+        wrap.appendChild(div);
+      });
+    }
+
+    function renderRoom() {
+      document.getElementById('roundId').textContent = room.roundId;
+      document.getElementById('status').textContent = room.status;
+      document.getElementById('countdown').textContent = room.countdown;
+      document.getElementById('takenCount').textContent = Object.keys(room.takenCards || {}).length;
+      document.getElementById('prize').textContent = Number(room.prizePool || 0).toFixed(2);
+      const nums = room.calledNumbers || [];
+      document.getElementById('lastNum').textContent = nums.length ? nums[nums.length - 1] : '-';
+      document.getElementById('calledList').textContent = nums.join(', ');
+
+      const banner = document.getElementById('winnerBanner');
+      if (room.status === 'finished' && room.winners && room.winners.length) {
+        banner.style.display = 'block';
+        banner.textContent = '🏆 አሸናፊ: ' + room.winners.map(w => `${w.name} (ካርቴላ #${w.cards.join(',#')}) - ${Number(w.prize).toFixed(2)} Birr`).join(' | ');
+      } else {
+        banner.style.display = 'none';
+      }
+
+      renderCartelaStates();
+      renderMyCards();
+    }
+
+    socket.on('connect', () => {
+      const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+      socket.emit('auth', {
+        initData: tg ? tg.initData : '',
+        devUser: tgUser || { id: devId, first_name: 'Player' }
+      });
+      socket.emit('join_room', currentStake);
+    });
+
+    socket.on('user_data', u => {
+      myId = String(u.id);
+      document.getElementById('userInfo').textContent = `(${u.name})`;
+      document.getElementById('balance').textContent = Number(u.balance).toFixed(2);
+      if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
+      renderRoom();
+    });
+
+    socket.on('balance_update', bal => {
+      document.getElementById('balance').textContent = Number(bal).toFixed(2);
+    });
+
+    socket.on('room_state', state => {
+      if (state.stake !== currentStake) return;
+      room = state;
+      showMsg('');
+      renderRoom();
+    });
+
+    socket.on('countdown', d => {
+      if (d.stake !== currentStake) return;
+      room.countdown = d.countdown;
+      document.getElementById('countdown').textContent = d.countdown;
+    });
+
+    socket.on('number_called', d => {
+      if (d.stake !== currentStake) return;
+      room.calledNumbers = d.calledNumbers;
+      room.prizePool = d.prizePool;
+      renderRoom();
+    });
+
+    socket.on('error_msg', m => showMsg('⚠️ ' + m));
+  </script>
+</body>
+</html>
