@@ -20,6 +20,7 @@ const DEPOSIT_PHONE = (process.env.DEPOSIT_PHONE || '0973703656').trim();
 const WEBAPP_URL = (process.env.WEBAPP_URL || 'http://localhost:3000').trim();
 const COMMISSION_RATE = 0.20;
 const TOTAL_CARDS = 600;
+const PICK_SECONDS = 20;
 const DB_FILE = path.join(__dirname, 'data.json');
 
 let db = { users: {}, ledger: { deposits: 0, withdrawals: 0, commission: 0 }, deposits: {} };
@@ -28,6 +29,39 @@ if (fs.existsSync(DB_FILE)) {
 }
 function saveDb() {
   fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+}
+
+function ensureUser(id, name = 'Player') {
+  const key = String(id);
+  if (!db.users[key]) {
+    db.users[key] = { name, balance: 0, gamesPlayed: 0, deposits: [] };
+  } else if (!Array.isArray(db.users[key].deposits)) {
+    db.users[key].deposits = [];
+  }
+  return db.users[key];
+}
+
+function creditUserBalance(userId, amount, depRecord = null) {
+  const key = String(userId);
+  const user = ensureUser(key, depRecord?.name || 'Player');
+  const amt = Number(amount) || 0;
+  user.balance = Number((user.balance + amt).toFixed(2));
+  db.ledger.deposits = Number((db.ledger.deposits + amt).toFixed(2));
+  if (depRecord) {
+    const idx = user.deposits.findIndex(d => d.id === depRecord.id);
+    const entry = {
+      id: depRecord.id,
+      amount: amt,
+      sms: depRecord.sms || '',
+      status: 'Verified',
+      time: depRecord.time || new Date().toLocaleTimeString()
+    };
+    if (idx >= 0) user.deposits[idx] = entry;
+    else user.deposits.unshift(entry);
+  }
+  saveDb();
+  io.to(`user_${key}`).emit('balance_update', user.balance);
+  io.to(`user_${key}`).emit('deposits_update', user.deposits);
 }
 
 function mulberry32(seed) {
@@ -56,23 +90,33 @@ function generateCardByNumber(cardNo) {
   const grid = [];
   for (let r = 0; r < 5; r++) {
     const row = [];
-    for (let c = 0; c < 5; c++) {
-      row.push(r === 2 && c === 2 ? 'FREE' : cols[c][r]);
-    }
+    for (let c = 0; c < 5; c++) row.push(r === 2 && c === 2 ? 'FREE' : cols[c][r]);
     grid.push(row);
   }
   return { number: cardNo, grid };
 }
 
-function checkBingo(grid, calledSet) {
+function checkBingoPattern(grid, calledSet) {
   const marked = (r, c) => grid[r][c] === 'FREE' || calledSet.has(grid[r][c]);
-  for (let i = 0; i < 5; i++) {
-    if ([0, 1, 2, 3, 4].every(c => marked(i, c))) return true;
-    if ([0, 1, 2, 3, 4].every(r => marked(r, i))) return true;
+  for (let r = 0; r < 5; r++) {
+    if ([0, 1, 2, 3, 4].every(c => marked(r, c))) return { pattern: 'Horizontal Line', cells: grid[r] };
   }
-  if ([0, 1, 2, 3, 4].every(i => marked(i, i))) return true;
-  if ([0, 1, 2, 3, 4].every(i => marked(i, 4 - i))) return true;
-  return false;
+  for (let c = 0; c < 5; c++) {
+    if ([0, 1, 2, 3, 4].every(r => marked(r, c))) {
+      return { pattern: 'Vertical Line', cells: [0, 1, 2, 3, 4].map(r => grid[r][c]) };
+    }
+  }
+  if ([0, 1, 2, 3, 4].every(i => marked(i, i))) {
+    return { pattern: 'Diagonal Line', cells: [0, 1, 2, 3, 4].map(i => grid[i][i]) };
+  }
+  if ([0, 1, 2, 3, 4].every(i => marked(i, 4 - i))) {
+    return { pattern: 'Diagonal Line', cells: [0, 1, 2, 3, 4].map(i => grid[i][4 - i]) };
+  }
+  const corners = [grid[0][0], grid[0][4], grid[4][0], grid[4][4]];
+  if (corners.every(v => v === 'FREE' || calledSet.has(v))) {
+    return { pattern: 'Four Corners', cells: corners };
+  }
+  return null;
 }
 
 function verifyInitData(initData) {
@@ -94,17 +138,14 @@ const bot = new TelegramBot(BOT_TOKEN, { polling: { params: { timeout: 25 } } })
 const pendingDepositStep = {};
 
 bot.on('polling_error', (err) => console.error('[POLLING_ERROR]', err.code || '', err.message));
-bot.on('webhook_error', (err) => console.error('[WEBHOOK_ERROR]', err.message));
 
 function startMenuKeyboard() {
-  const isHttps = WEBAPP_URL.startsWith('https://');
-  const playRow = isHttps
-    ? [{ text: '▶️ Play (ቢንጎ ክፈት)', web_app: { url: WEBAPP_URL } }]
-    : [{ text: '▶️ Play (ሊንክ አሳይ)', callback_data: 'play_info' }];
-
+  const playBtn = WEBAPP_URL.startsWith('https://')
+    ? { text: '▶️ Play (ታሬ ቢንጎ ክፈት)', web_app: { url: WEBAPP_URL } }
+    : { text: '▶️ Play (Local Link)', callback_data: 'play_info' };
   return {
     inline_keyboard: [
-      playRow,
+      [playBtn],
       [
         { text: '💰 ዲፖዚት አድርግ', callback_data: 'dep_start' },
         { text: '👛 ባላንስ', callback_data: 'bal_check' }
@@ -115,26 +156,14 @@ function startMenuKeyboard() {
 
 bot.onText(/\/start/, (msg) => {
   const id = String(msg.from.id);
-  if (!db.users[id]) {
-    db.users[id] = { name: msg.from.username || msg.from.first_name || 'Player', balance: 0, gamesPlayed: 0 };
-    saveDb();
-  }
-  const note = WEBAPP_URL.startsWith('https://') ? '' : `\n🌐 Local Web: ${WEBAPP_URL}\n(ለቀጥታ Mini App በRender/HTTPS ሊንክ ያዘምኑ)`;
+  const user = ensureUser(id, msg.from.username || msg.from.first_name || 'Player');
+  saveDb();
+  const note = WEBAPP_URL.startsWith('https://') ? '' : `\n🌐 Local Web: ${WEBAPP_URL}`;
   bot.sendMessage(
     msg.chat.id,
-    `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ!\n📱 የዲፖዚት ስልክ: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${db.users[id].balance.toFixed(2)} Birr${note}`,
+    `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ!\n📱 የዲፖዚት ስልክ: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr${note}`,
     { reply_markup: startMenuKeyboard() }
-  ).catch((e) => console.error('[SEND_START_ERR]', e.message));
-});
-
-bot.onText(/\/play/, (msg) => {
-  if (WEBAPP_URL.startsWith('https://')) {
-    bot.sendMessage(msg.chat.id, '🎮 ቢንጎ ለመጀመር ከታች ያለውን በተን ይጫኑ፡', {
-      reply_markup: { inline_keyboard: [[{ text: '▶️ Play', web_app: { url: WEBAPP_URL } }]] }
-    });
-  } else {
-    bot.sendMessage(msg.chat.id, `🌐 Local Web: ${WEBAPP_URL}\nለቴሌግራም Mini App በRender/HTTPS ላይ ስቀሉት።`);
-  }
+  ).catch(() => {});
 });
 
 bot.onText(/\/admin/, (msg) => {
@@ -142,13 +171,8 @@ bot.onText(/\/admin/, (msg) => {
   const pendingCount = Object.values(db.deposits).filter(d => d.status === 'pending').length;
   bot.sendMessage(
     msg.chat.id,
-    `📊 ታሬ ቢንጎ - የአድሚን ሪፖርት\n` +
-    `👥 ተጫዋቾች: ${Object.keys(db.users).length}\n` +
-    `⏳ በመጠባበቅ ላይ ዲፖዚት: ${pendingCount}\n` +
-    `💰 ገቢ: ${db.ledger.deposits.toFixed(2)} Birr\n` +
-    `💸 ወጪ: ${db.ledger.withdrawals.toFixed(2)} Birr\n` +
-    `🏦 20% ኮሚሽን: ${db.ledger.commission.toFixed(2)} Birr`
-  ).catch((e) => console.error('[SEND_ADMIN_ERR]', e.message));
+    `📊 ታሬ ቢንጎ - የአድሚን ሪፖርት\n👥 ተጫዋቾች: ${Object.keys(db.users).length}\n⏳ Pending: ${pendingCount}\n💰 Deposits: ${db.ledger.deposits.toFixed(2)} Birr\n🏦 Commission: ${db.ledger.commission.toFixed(2)} Birr`
+  ).catch(() => {});
 });
 
 bot.on('callback_query', (q) => {
@@ -156,17 +180,17 @@ bot.on('callback_query', (q) => {
   const fromId = String(q.from.id);
   if (q.data === 'play_info') {
     bot.answerCallbackQuery(q.id).catch(() => {});
-    return bot.sendMessage(chatId, `▶️ ጨዋታውን ለመክፈት:\n• በኮምፒዩተር: ${WEBAPP_URL}\n• በቴሌግራም ውስጥ ለሁሉም: WEBAPP_URLን ወደ https:// ቀይሩ።`);
+    return bot.sendMessage(chatId, `🌐 Local Web: ${WEBAPP_URL}\nለቴሌግራም Mini App በRender/HTTPS ያዘምኑ።`);
   }
   if (q.data === 'bal_check') {
-    const u = db.users[fromId] || { balance: 0 };
+    const u = ensureUser(fromId);
     bot.answerCallbackQuery(q.id).catch(() => {});
     return bot.sendMessage(chatId, `👛 ባላንስዎ: ${u.balance.toFixed(2)} Birr`);
   }
   if (q.data === 'dep_start') {
     pendingDepositStep[fromId] = true;
     bot.answerCallbackQuery(q.id).catch(() => {});
-    return bot.sendMessage(chatId, `📱 ወደ ${DEPOSIT_PHONE} ብር ከላኩ በኋላ የላኩትን መጠን (ለምሳሌ 50) ይጻፉ፡`);
+    return bot.sendMessage(chatId, `📱 ወደ ${DEPOSIT_PHONE} ብር ከላኩ በኋላ መጠኑን (ለምሳሌ 50) ይጻፉ፡`);
   }
   if (q.data.startsWith('dep_ok_') || q.data.startsWith('dep_no_')) {
     if (fromId !== ADMIN_ID) return bot.answerCallbackQuery(q.id, { text: 'Admin only' }).catch(() => {});
@@ -176,15 +200,17 @@ bot.on('callback_query', (q) => {
     if (!dep || dep.status !== 'pending') return bot.answerCallbackQuery(q.id, { text: 'Already processed' }).catch(() => {});
     dep.status = approve ? 'approved' : 'rejected';
     if (approve) {
-      if (!db.users[dep.userId]) db.users[dep.userId] = { name: dep.name, balance: 0, gamesPlayed: 0 };
-      db.users[dep.userId].balance += dep.amount;
-      db.ledger.deposits += dep.amount;
-      bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! አዲስ ባላንስ: ${db.users[dep.userId].balance.toFixed(2)} Birr`);
+      creditUserBalance(dep.userId, dep.amount, dep);
+      bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! አዲስ ባላንስ: ${db.users[dep.userId].balance.toFixed(2)} Birr`).catch(() => {});
     } else {
-      bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`);
+      const u = ensureUser(dep.userId, dep.name);
+      const idx = u.deposits.findIndex(d => d.id === dep.id);
+      if (idx >= 0) u.deposits[idx].status = 'Rejected';
+      saveDb();
+      io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
+      bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
     }
-    saveDb();
-    bot.answerCallbackQuery(q.id, { text: approve ? 'Approved' : 'Rejected' }).catch(() => {});
+    bot.answerCallbackQuery(q.id, { text: approve ? 'Credited!' : 'Rejected' }).catch(() => {});
     bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: q.message.message_id }).catch(() => {});
   }
 });
@@ -193,35 +219,31 @@ bot.on('message', (msg) => {
   const fromId = String(msg.from.id);
   if (!pendingDepositStep[fromId] || !msg.text || msg.text.startsWith('/')) return;
   const amount = parseFloat(msg.text.trim());
-  if (isNaN(amount) || amount < 5) {
-    return bot.sendMessage(msg.chat.id, 'እባክዎ ከ5 Birr በላይ የሆነ ቁጥር ያስገቡ።');
-  }
+  if (isNaN(amount) || amount < 5) return bot.sendMessage(msg.chat.id, 'እባክዎ ከ5 Birr በላይ ያስገቡ።');
   delete pendingDepositStep[fromId];
   const depId = 'D' + Date.now();
   const name = msg.from.username || msg.from.first_name || 'Player';
-  db.deposits[depId] = { id: depId, userId: fromId, name, amount, status: 'pending' };
+  const time = new Date().toLocaleTimeString();
+  const dep = { id: depId, userId: fromId, name, amount, sms: 'Telegram Deposit', status: 'pending', time };
+  db.deposits[depId] = dep;
+  const u = ensureUser(fromId, name);
+  u.deposits.unshift({ id: depId, amount, sms: 'Telegram Deposit', status: 'Pending', time });
   saveDb();
-  bot.sendMessage(msg.chat.id, `⏳ ጥያቄዎ (${amount} Birr) ለአድሚን ተልኳል። (Ref: ${depId})`);
+  io.to(`user_${fromId}`).emit('deposits_update', u.deposits);
+  bot.sendMessage(msg.chat.id, `⏳ ጥያቄዎ (${amount} Birr) ተልኳል። Ref: ${depId}`).catch(() => {});
   bot.sendMessage(
     ADMIN_ID,
-    `💳 አዲስ ዲፖዚት ጥያቄ\n👤 ${name} (${fromId})\n💵 ${amount} Birr\n🔖 ${depId}`,
-    {
-      reply_markup: {
-        inline_keyboard: [[
-          { text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` },
-          { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }
-        ]]
-      }
-    }
-  );
+    `💳 አዲስ ዲፖዚት\n👤 ${name} (${fromId})\n💵 ${amount} Birr\n🔖 ${depId}`,
+    { reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] } }
+  ).catch(() => {});
 });
 
 const rooms = {};
 [5, 10, 20, 50, 100].forEach(stake => {
   rooms[stake] = {
-    stake, roundId: 1, status: 'waiting', countdown: 20,
+    stake, roundId: 1, status: 'countdown', countdown: PICK_SECONDS,
     takenCards: {}, players: {}, calledNumbers: [],
-    totalPot: 0, prizePool: 0, commissionCut: 0, winners: [],
+    totalPot: 0, prizePool: 0, commissionCut: 0, winningCard: null,
     timer: null, caller: null, resetTimer: null
   };
 });
@@ -231,100 +253,165 @@ function roomSnapshot(room) {
     stake: room.stake, roundId: room.roundId, totalCards: TOTAL_CARDS,
     status: room.status, countdown: room.countdown, takenCards: room.takenCards,
     players: room.players, calledNumbers: room.calledNumbers, totalPot: room.totalPot,
-    prizePool: room.prizePool, commissionCut: room.commissionCut, winners: room.winners,
-    serverTime: Date.now()
+    prizePool: room.prizePool, commissionCut: room.commissionCut, winningCard: room.winningCard
   };
 }
 
-function broadcastRoom(stake) { io.to(`room_${stake}`).emit('room_state', roomSnapshot(rooms[stake])); }
+function broadcastRoom(stake) {
+  io.to(`room_${stake}`).emit('room_state', roomSnapshot(rooms[stake]));
+}
 
 function startCountdown(stake) {
   const room = rooms[stake];
-  if (room.timer || room.status === 'playing') return;
+  if (room.timer) clearInterval(room.timer);
+  if (room.caller) { clearInterval(room.caller); room.caller = null; }
   room.status = 'countdown';
-  room.countdown = 20;
+  room.countdown = PICK_SECONDS;
   broadcastRoom(stake);
   room.timer = setInterval(() => {
     room.countdown--;
     io.to(`room_${stake}`).emit('countdown', { stake, countdown: room.countdown });
-    if (room.countdown <= 0) { clearInterval(room.timer); room.timer = null; startAutoGame(stake); }
+    if (room.countdown <= 0) {
+      clearInterval(room.timer);
+      room.timer = null;
+      startAutoGame(stake);
+    }
   }, 1000);
 }
 
 function startAutoGame(stake) {
   const room = rooms[stake];
-  if (!Object.keys(room.takenCards).length) { room.status = 'waiting'; room.countdown = 20; return broadcastRoom(stake); }
-  room.status = 'playing'; room.calledNumbers = []; room.winners = [];
-  db.ledger.commission += room.commissionCut; saveDb();
+  if (!Object.keys(room.takenCards).length) {
+    const pickNo = 1 + Math.floor(Math.random() * TOTAL_CARDS);
+    room.players['auto_bot'] = { telegramId: 'auto_bot', name: 'Tare Bot', cards: [generateCardByNumber(pickNo)] };
+    room.takenCards[pickNo] = { telegramId: 'auto_bot', name: 'Tare Bot' };
+  }
+
+  room.status = 'playing';
+  room.calledNumbers = [];
+  room.winningCard = null;
+  db.ledger.commission = Number((db.ledger.commission + room.commissionCut).toFixed(2));
+  saveDb();
   broadcastRoom(stake);
+
   const pool = Array.from({ length: 75 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
   room.caller = setInterval(() => {
     if (room.status !== 'playing') { clearInterval(room.caller); room.caller = null; return; }
-    if (!pool.length) { clearInterval(room.caller); room.caller = null; return finishRound(stake, []); }
+    if (!pool.length) { clearInterval(room.caller); room.caller = null; return finishRound(stake, null); }
     const num = pool.pop();
     room.calledNumbers.push(num);
     const calledSet = new Set(room.calledNumbers);
-    const winners = [];
-    Object.values(room.players).forEach(p => {
-      const cards = p.cards.filter(c => checkBingo(c.grid, calledSet)).map(c => c.number);
-      if (cards.length) winners.push({ telegramId: p.telegramId, name: p.name, cards });
-    });
+
+    let winnerInfo = null;
+    for (const p of Object.values(room.players)) {
+      for (const c of p.cards) {
+        const hit = checkBingoPattern(c.grid, calledSet);
+        if (hit) {
+          winnerInfo = { telegramId: p.telegramId, name: p.name, cardNum: c.number, grid: c.grid, pattern: hit.pattern, cells: hit.cells };
+          break;
+        }
+      }
+      if (winnerInfo) break;
+    }
+
     io.to(`room_${stake}`).emit('number_called', { stake, number: num, calledNumbers: room.calledNumbers, prizePool: room.prizePool });
-    if (winners.length) { clearInterval(room.caller); room.caller = null; finishRound(stake, winners); }
-  }, 1800);
+    if (winnerInfo) { clearInterval(room.caller); room.caller = null; finishRound(stake, winnerInfo); }
+  }, 1700);
 }
 
-function finishRound(stake, winners) {
+function finishRound(stake, winnerInfo) {
   const room = rooms[stake];
   room.status = 'finished';
-  const share = winners.length ? room.prizePool / winners.length : 0;
-  room.winners = winners.map(w => {
-    if (db.users[w.telegramId]) {
-      db.users[w.telegramId].balance += share;
-      db.users[w.telegramId].gamesPlayed = (db.users[w.telegramId].gamesPlayed || 0) + 1;
+  const prize = room.prizePool;
+  if (winnerInfo) {
+    if (winnerInfo.telegramId !== 'auto_bot') {
+      const u = ensureUser(winnerInfo.telegramId, winnerInfo.name);
+      u.balance = Number((u.balance + prize).toFixed(2));
       saveDb();
-      io.to(`user_${w.telegramId}`).emit('balance_update', db.users[w.telegramId].balance);
+      io.to(`user_${winnerInfo.telegramId}`).emit('balance_update', u.balance);
     }
-    return { ...w, prize: share };
-  });
+    room.winningCard = { ...winnerInfo, prize };
+  }
   broadcastRoom(stake);
   if (room.resetTimer) clearTimeout(room.resetTimer);
   room.resetTimer = setTimeout(() => {
-    room.roundId += 1; room.status = 'waiting'; room.countdown = 20;
+    room.roundId += 1;
     room.takenCards = {}; room.players = {}; room.calledNumbers = [];
-    room.totalPot = 0; room.prizePool = 0; room.commissionCut = 0; room.winners = [];
-    broadcastRoom(stake);
-  }, 6000);
+    room.totalPot = 0; room.prizePool = 0; room.commissionCut = 0; room.winningCard = null;
+    startCountdown(stake);
+  }, 5000);
 }
+
+app.get('/api/user/:id', (req, res) => {
+  const u = ensureUser(req.params.id);
+  res.json({ ok: true, id: String(req.params.id), name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits });
+});
+
+app.post('/api/deposit', (req, res) => {
+  const { userId, name, amount, sms } = req.body || {};
+  const amt = Number(amount);
+  if (!userId || isNaN(amt) || amt < 5) return res.status(400).json({ ok: false, error: 'Invalid deposit' });
+  const depId = 'D' + Date.now();
+  const time = new Date().toLocaleTimeString();
+  const dep = { id: depId, userId: String(userId), name: name || 'Player', amount: amt, sms: sms || '', status: 'pending', time };
+  db.deposits[depId] = dep;
+  const u = ensureUser(userId, name || 'Player');
+  u.deposits.unshift({ id: depId, amount: amt, sms: sms || '', status: 'Pending', time });
+  saveDb();
+  io.to(`user_${userId}`).emit('deposits_update', u.deposits);
+  bot.sendMessage(
+    ADMIN_ID,
+    `💳 አዲስ ዲፖዚት (Mini App)\n👤 ${dep.name} (${dep.userId})\n💵 ${amt} Birr\n📝 ${sms || '-'}\n🔖 ${depId}`,
+    { reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] } }
+  ).catch(() => {});
+  res.json({ ok: true, deposit: u.deposits[0] });
+});
 
 io.on('connection', (socket) => {
   socket.on('auth', ({ initData, devUser }) => {
     const tgUser = verifyInitData(initData) || devUser;
-    if (!tgUser || !tgUser.id) return socket.emit('error_msg', 'Unauthorized');
+    if (!tgUser || !tgUser.id) return;
     const id = String(tgUser.id);
-    if (!db.users[id]) { db.users[id] = { name: tgUser.username || tgUser.first_name || 'Player', balance: 0, gamesPlayed: 0 }; saveDb(); }
-    socket.data.telegramId = id; socket.join(`user_${id}`);
-    socket.emit('user_data', { id, name: db.users[id].name, balance: db.users[id].balance, isAdmin: id === ADMIN_ID, depositPhone: DEPOSIT_PHONE });
+    const u = ensureUser(id, tgUser.username || tgUser.first_name || 'Player');
+    saveDb();
+    socket.data.telegramId = id;
+    socket.join(`user_${id}`);
+    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, depositPhone: DEPOSIT_PHONE });
   });
-  socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
+
+  socket.on('join_room', (stake) => {
+    const room = rooms[Number(stake)];
+    if (!room) return;
+    socket.join(`room_${room.stake}`);
+    socket.emit('room_state', roomSnapshot(room));
+  });
+
   socket.on('select_card', ({ stake, cardNumber }) => {
-    const id = socket.data.telegramId, room = rooms[Number(stake)], cardNo = Number(cardNumber), user = db.users[id];
-    if (!id || !room || !user) return socket.emit('error_msg', 'መጀመሪያ ይግቡ።');
-    if (room.status === 'playing' || room.status === 'finished') return socket.emit('error_msg', 'ዙሩ ተጀምሯል፤ ቀጣዩን ዙር ይጠብቁ።');
-    if (!Number.isInteger(cardNo) || cardNo < 1 || cardNo > TOTAL_CARDS) return socket.emit('error_msg', 'ትክክለኛ የካርቴላ ቁጥር (1-600) ይምረጡ።');
-    if (room.takenCards[cardNo]) return socket.emit('error_msg', `ካርቴላ #${cardNo} ተይዟል፤ ሌላ ይምረጡ።`);
-    if (user.balance < room.stake) return socket.emit('error_msg', 'በቂ ባላንስ የለዎትም! በቦቱ ዲፖዚት ያድርጉ።');
-    user.balance -= room.stake; saveDb();
+    const id = socket.data.telegramId;
+    const room = rooms[Number(stake)];
+    const cardNo = Number(cardNumber);
+    const user = ensureUser(id);
+    if (!id || !room) return socket.emit('error_msg', 'መጀመሪያ ይግቡ።');
+    if (room.status === 'playing' || room.status === 'finished') return socket.emit('error_msg', 'ዙሩ ተጀምሯል።');
+    if (!Number.isInteger(cardNo) || cardNo < 1 || cardNo > TOTAL_CARDS) return socket.emit('error_msg', '1-600 ይምረጡ።');
+    if (room.takenCards[cardNo]) return socket.emit('error_msg', `ካርቴላ #${cardNo} ተይዟል።`);
+
+    if (user.balance >= room.stake) {
+      user.balance = Number((user.balance - room.stake).toFixed(2));
+      const totalBought = Object.keys(room.takenCards).filter(k => room.takenCards[k].telegramId !== 'auto_bot').length + 1;
+      room.totalPot = totalBought * room.stake;
+      room.commissionCut = room.totalPot * COMMISSION_RATE;
+      room.prizePool = room.totalPot - room.commissionCut;
+    }
+    user.gamesPlayed = (user.gamesPlayed || 0) + 1;
+    saveDb();
+
     if (!room.players[id]) room.players[id] = { telegramId: id, name: user.name, cards: [] };
     room.players[id].cards.push(generateCardByNumber(cardNo));
     room.takenCards[cardNo] = { telegramId: id, name: user.name };
-    const totalBought = Object.keys(room.takenCards).length;
-    room.totalPot = totalBought * room.stake;
-    room.commissionCut = room.totalPot * COMMISSION_RATE;
-    room.prizePool = room.totalPot - room.commissionCut;
+
     io.to(`user_${id}`).emit('balance_update', user.balance);
     broadcastRoom(room.stake);
-    if (room.status === 'waiting') startCountdown(room.stake);
   });
 });
 
@@ -338,5 +425,6 @@ const PORT = process.env.PORT || 3000;
       await bot.setChatMenuButton({ menu_button: { type: 'web_app', text: '▶️ Play', web_app: { url: WEBAPP_URL } } });
     }
   } catch (e) { console.error('[BOT_INIT_ERR]', e.message); }
+  Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
   server.listen(PORT, () => console.log(`Tare Bingo AUTO Server running on port ${PORT}`));
 })();
