@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ታሬ ቢንጎ | Tare Bingo</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body{margin:0;background:#020b06;color:#f0fdf4;font-family:system-ui,-apple-system,sans-serif;display:flex;justify-content:center;min-height:100vh}
+    #app-shell{width:100%;max-width:480px;min-height:100vh;background:radial-gradient(circle at top,#0f3d26 0%,#061c11 45%,#03110a 100%);display:flex;flex-direction:column}
+    .glass-card{background:rgba(14,46,29,.78);border:1px solid rgba(34,197,94,.25)}
+    .glow-btn-green{background:linear-gradient(135deg,#22c55e,#16a34a)}
+    .glow-btn-gold{background:linear-gradient(135deg,#fde047,#eab308);color:#1c1917}
+    .screen{display:none}.screen.active{display:flex;flex-direction:column;flex:1}
+    .master-cell{font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center;border-radius:5px;padding:4px 0;background:#dcfce7;color:#14532d}
+    .master-cell.called{background:#dc2626!important;color:#fff!important}
+    .bingo-cell{aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.82rem;border-radius:6px;background:#f8fafc;color:#0f172a}
+    .bingo-cell.marked{background:#16a34a!important;color:#fff!important}
+    .bingo-cell.free{background:#15803d;color:#fef08a;font-size:.6rem}
+    .bingo-cell.win-highlight{background:#facc15!important;color:#052e16!important}
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:100;display:none;align-items:center;justify-content:center;padding:16px}
+    .modal-backdrop.open{display:flex}
+  </style>
+</head>
+<body>
+  <div id="app-shell">
+    <header class="sticky top-0 z-40 px-3 py-2.5 bg-[#04160d]/95 border-b border-emerald-500/20 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <button id="header-back-btn" onclick="navigate('home')" class="hidden px-2.5 py-1 rounded-lg bg-emerald-950 text-yellow-300 text-xs font-bold">←</button>
+        <b class="text-yellow-300 cursor-pointer" onclick="navigate('home')">🎯 ታሬ ቢንጎ</b>
+        <span id="display-username" class="text-xs text-emerald-200/80"></span>
+      </div>
+      <button onclick="navigate('deposit')" class="px-2.5 py-1 rounded-lg bg-emerald-950 border border-yellow-400/40 text-yellow-300 text-xs font-bold">
+        💰 <span id="header-balance">0.00</span>
+      </button>
+    </header>
+
+    <main class="flex-1 overflow-y-auto pb-20">
+      <section id="screen-home" class="screen active px-4 pt-4 gap-3">
+        <div class="glass-card rounded-3xl p-5 text-center">
+          <div class="text-xs text-emerald-200/80 uppercase">Your Balance</div>
+          <div id="home-balance" class="text-4xl font-black text-white mt-1">0.00 <span class="text-xl text-yellow-300">Birr</span></div>
+          <div class="mt-4 flex flex-col items-center gap-2.5">
+            <button onclick="navigate('select-bet')" class="glow-btn-green w-full max-w-[260px] py-3.5 rounded-2xl text-lg font-black text-white">▶️ Play Bingo (Auto)</button>
+            <button onclick="navigate('deposit')" class="glow-btn-gold w-full max-w-[260px] py-2.5 rounded-2xl text-sm font-black">💳 Deposit (0973703656)</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-select-bet" class="screen px-4 pt-4 gap-2.5">
+        <h2 class="text-center text-xl font-black text-yellow-300">💎 SELECT BET</h2>
+        <button onclick="selectRoom(5)" class="glass-card rounded-2xl p-4 flex justify-between font-black"><span>5 BIRR</span><span>🪙</span></button>
+        <button onclick="selectRoom(10)" class="glass-card rounded-2xl p-4 flex justify-between font-black"><span>10 BIRR</span><span>💵</span></button>
+        <button onclick="selectRoom(20)" class="glass-card rounded-2xl p-4 flex justify-between font-black"><span>20 BIRR</span><span>💎</span></button>
+        <button onclick="selectRoom(50)" class="glass-card rounded-2xl p-4 flex justify-between font-black"><span>50 BIRR</span><span>🔷</span></button>
+        <button onclick="selectRoom(100)" class="glass-card rounded-2xl p-4 flex justify-between font-black text-yellow-300"><span>100 BIRR</span><span>👑</span></button>
+      </section>
+
+      <section id="screen-card-select" class="screen px-3 pt-3 gap-2.5">
+        <div class="flex items-center justify-between glass-card rounded-xl px-3 py-2 text-xs font-black">
+          <span>Room: <span id="cs-stake" class="text-yellow-300">10</span> Birr</span>
+          <span class="text-red-400">⏱️ <span id="cs-timer">20</span>s</span>
+          <span>Selected: <span id="cs-selected-count" class="text-yellow-300">0</span></span>
+        </div>
+        <div class="flex gap-2">
+          <input id="cs-search" type="number" min="1" max="600" placeholder="1-600" class="w-28 px-2 py-1.5 rounded-lg bg-black/40 border border-emerald-500/30 text-xs" />
+          <button onclick="jumpCartela()" class="px-3 py-1.5 rounded-lg bg-emerald-700 text-xs font-bold">ግባ</button>
+          <button onclick="pickRandomFree()" class="px-3 py-1.5 rounded-lg bg-yellow-500 text-slate-900 text-xs font-bold">🎲 Random</button>
+        </div>
+        <div id="card-grid-600" class="grid grid-cols-10 gap-1 p-2 rounded-2xl bg-emerald-950/90 max-h-[340px] overflow-y-auto"></div>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="navigate('select-bet')" class="py-3 rounded-xl bg-red-600 text-xs font-black">Leave</button>
+          <button onclick="navigate('game')" class="glow-btn-green py-3 rounded-xl text-xs font-black">Watch Auto Game →</button>
+        </div>
+      </section>
+
+      <section id="screen-game" class="screen px-2 pt-2 gap-2">
+        <div class="grid grid-cols-3 gap-2 glass-card rounded-xl px-2 py-2 text-center text-xs">
+          <div>Prize: <b id="game-prize" class="text-yellow-300">0</b></div>
+          <div>Called: <b id="game-called-count">0</b></div>
+          <div>Status: <b id="game-status" class="text-emerald-300">countdown</b></div>
+        </div>
+        <div class="grid grid-cols-12 gap-2">
+          <div class="col-span-6 p-1.5 rounded-xl bg-emerald-950/90">
+            <div id="master-board-grid" class="grid grid-cols-5 gap-1"></div>
+          </div>
+          <div class="col-span-6 flex flex-col gap-2">
+            <div class="p-2 rounded-xl bg-emerald-950/90 text-center">
+              <div class="text-[10px] text-emerald-200/70">Last Called</div>
+              <div id="last-called-badges" class="flex justify-center gap-1 mt-1"></div>
+            </div>
+            <div id="player-cards-container" class="flex flex-col gap-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-deposit" class="screen px-4 pt-4 gap-3">
+        <div class="glass-card rounded-2xl p-4 space-y-2.5">
+          <div class="text-sm font-black text-yellow-300">📱 Telebirr: <span id="deposit-phone">0973703656</span></div>
+          <input id="dep-amount" type="number" placeholder="Amount (e.g. 50)" class="w-full p-3 rounded-xl bg-black/40 border border-emerald-500/30 text-sm" />
+          <textarea id="dep-sms" rows="2" placeholder="SMS / Transaction ID" class="w-full p-3 rounded-xl bg-black/40 border border-emerald-500/30 text-xs"></textarea>
+          <button onclick="submitDeposit()" class="glow-btn-green w-full py-3 rounded-xl text-sm font-black">DEPOSIT NOW</button>
+        </div>
+        <div id="deposit-history-list" class="glass-card rounded-2xl p-3 space-y-2 text-xs"></div>
+      </section>
+    </main>
+
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[480px] z-40 px-2 py-1.5 bg-[#04160d]/95 border-t border-emerald-500/25 grid grid-cols-3 gap-1">
+      <button onclick="navigate('home')" class="py-1.5 rounded-xl text-xs font-bold text-yellow-300">🏠 Home</button>
+      <button onclick="navigate('select-bet')" class="py-1.5 rounded-xl text-xs font-bold text-yellow-300">🎮 Rooms</button>
+      <button onclick="navigate('deposit')" class="py-1.5 rounded-xl text-xs font-bold text-yellow-300">💳 Deposit</button>
+    </nav>
+
+    <div id="gameover-modal" class="modal-backdrop">
+      <div class="w-full max-w-sm rounded-3xl bg-[#0e1b2a] border-2 border-yellow-400/60 p-4 text-center">
+        <div id="go-title" class="text-xl font-black text-yellow-300">🏆 WINNER</div>
+        <div id="go-subtitle" class="text-xs text-white mt-1"></div>
+        <div id="go-card-grid" class="grid grid-cols-5 gap-1 my-3"></div>
+        <button onclick="document.getElementById('gameover-modal').classList.remove('open')" class="w-full py-2.5 rounded-xl bg-emerald-600 text-xs font-black">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const TOTAL_CARDS = 600;
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+    const socket = io();
+
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const devId = localStorage.getItem('tare_dev_id') || ('dev_' + Math.floor(100000 + Math.random() * 900000));
+    localStorage.setItem('tare_dev_id', devId);
+    const activeId = String((tgUser && tgUser.id) || devId);
+
+    let myId = activeId, myName = (tgUser && (tgUser.username || tgUser.first_name)) || 'ታሬ', myBalance = 0, myDeposits = [];
+    let currentStake = 10;
+    let room = { stake: 10, status: 'countdown', countdown: 20, takenCards: {}, players: {}, calledNumbers: [], prizePool: 0, winningCard: null };
+
+    const gridEl = document.getElementById('card-grid-600');
+    const cardButtons = [];
+    for (let i = 1; i <= TOTAL_CARDS; i++) {
+      const b = document.createElement('button');
+      b.id = 'c_' + i;
+      b.textContent = i;
+      b.className = 'h-8 rounded text-[10px] font-black bg-white text-emerald-950';
+      b.onclick = () => socket.emit('select_card', { stake: currentStake, cardNumber: i });
+      gridEl.appendChild(b);
+      cardButtons.push(b);
+    }
+
+    function navigate(name) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screen-' + name).classList.add('active');
+      document.getElementById('header-back-btn').classList.toggle('hidden', name === 'home');
+      if (name === 'deposit') renderDeposits();
+    }
+
+    function selectRoom(stake) {
+      currentStake = stake;
+      document.getElementById('cs-stake').textContent = stake;
+      socket.emit('join_room', stake);
+      navigate('card-select');
+    }
+
+    function jumpCartela() {
+      const n = Number(document.getElementById('cs-search').value);
+      const el = document.getElementById('c_' + n);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function pickRandomFree() {
+      const free = [];
+      for (let i = 1; i <= TOTAL_CARDS; i++) if (!room.takenCards[i]) free.push(i);
+      if (free.length) socket.emit('select_card', { stake: currentStake, cardNumber: free[Math.floor(Math.random() * free.length)] });
+    }
+
+    function renderBalance() {
+      const fmt = Number(myBalance || 0).toFixed(2);
+      document.getElementById('header-balance').textContent = fmt;
+      document.getElementById('home-balance').innerHTML = `${fmt} <span class="text-xl text-yellow-300">Birr</span>`;
+      document.getElementById('display-username').textContent = myName;
+    }
+
+    function renderDeposits() {
+      const el = document.getElementById('deposit-history-list');
+      if (!myDeposits.length) { el.innerHTML = '<div class="text-center text-emerald-200/60">No deposits yet</div>'; return; }
+      el.innerHTML = myDeposits.map(d => `<div class="flex justify-between p-2 rounded bg-black/30"><span>+${Number(d.amount).toFixed(2)} Birr (${d.id})</span><b class="text-yellow-300">${d.status}</b></div>`).join('');
+    }
+
+    function renderRoom() {
+      document.getElementById('cs-timer').textContent = room.countdown;
+      document.getElementById('game-prize').textContent = Number(room.prizePool || 0).toFixed(0);
+      document.getElementById('game-called-count').textContent = (room.calledNumbers || []).length;
+      document.getElementById('game-status').textContent = room.status;
+
+      let mineCount = 0;
+      const locked = room.status === 'playing' || room.status === 'finished';
+      for (let i = 1; i <= TOTAL_CARDS; i++) {
+        const btn = cardButtons[i - 1];
+        const owner = room.takenCards[i];
+        btn.disabled = locked || !!owner;
+        btn.className = 'h-8 rounded text-[10px] font-black ' + (
+          owner
+            ? (String(owner.telegramId) === myId ? (mineCount++, 'bg-yellow-400 text-slate-900') : 'bg-red-600 text-white')
+            : 'bg-white text-emerald-950'
+        );
+      }
+      document.getElementById('cs-selected-count').textContent = mineCount;
+
+      const calledSet = new Set(room.calledNumbers || []);
+      let mb = '';
+      for (let r = 1; r <= 15; r++) for (let c = 0; c < 5; c++) {
+        const v = c * 15 + r;
+        mb += `<div class="master-cell ${calledSet.has(v) ? 'called' : ''}">${v}</div>`;
+      }
+      document.getElementById('master-board-grid').innerHTML = mb;
+
+      const last4 = (room.calledNumbers || []).slice(-4).reverse();
+      document.getElementById('last-called-badges').innerHTML = last4.map(n => `<div class="w-8 h-8 rounded-full bg-red-600 text-xs font-black flex items-center justify-center">${n}</div>`).join('');
+
+      const me = room.players && room.players[myId];
+      const cards = (me && me.cards) || [];
+      document.getElementById('player-cards-container').innerHTML = cards.map(card => `
+        <div class="p-2 rounded-xl bg-emerald-950/90 border border-yellow-400/40">
+          <div class="text-[10px] font-black text-yellow-300 mb-1">Card #${card.number}</div>
+          <div class="grid grid-cols-5 gap-1">
+            ${card.grid.flat().map(val => `<div class="bingo-cell ${val === 'FREE' ? 'free' : (calledSet.has(val) ? 'marked' : '')}">${val}</div>`).join('')}
+          </div>
+        </div>
+      `).join('');
+
+      if (room.status === 'finished' && room.winningCard) {
+        const w = room.winningCard;
+        const winSet = new Set(w.cells || []);
+        document.getElementById('go-title').textContent = String(w.telegramId) === myId ? '🎉 YOU WON!' : '🏆 WINNER';
+        document.getElementById('go-subtitle').textContent = `${w.name} · Card #${w.cardNum} · ${Number(w.prize).toFixed(2)} Birr`;
+        document.getElementById('go-card-grid').innerHTML = w.grid.flat().map(val => `<div class="bingo-cell text-[10px] ${val === 'FREE' ? 'free' : (winSet.has(val) ? 'win-highlight' : '')}">${val}</div>`).join('');
+        document.getElementById('gameover-modal').classList.add('open');
+      }
+    }
+
+    async function syncUserHttp() {
+      try {
+        const r = await fetch(`/api/user/${encodeURIComponent(myId)}`);
+        const d = await r.json();
+        if (d && d.ok) {
+          myBalance = d.balance;
+          myDeposits = d.deposits || [];
+          renderBalance();
+          renderDeposits();
+        }
+      } catch {}
+    }
+
+    async function submitDeposit() {
+      const amount = Number(document.getElementById('dep-amount').value);
+      const sms = document.getElementById('dep-sms').value.trim();
+      const res = await fetch('/api/deposit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: myId, name: myName, amount, sms })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById('dep-amount').value = '';
+        document.getElementById('dep-sms').value = '';
+        syncUserHttp();
+        alert('ጥያቄዎ ለአድሚን ተልኳል! ሲጸድቅ ወዲያውኑ ገቢ ይሆናል።');
+      } else alert(data.error || 'Failed');
+    }
+
+    socket.on('connect', () => {
+      socket.emit('auth', { initData: tg ? tg.initData : '', devUser: tgUser || { id: activeId, first_name: myName } });
+      socket.emit('join_room', currentStake);
+      syncUserHttp();
+    });
+    socket.on('user_data', u => { myId = String(u.id); myName = u.name; myBalance = u.balance; myDeposits = u.deposits || []; if (u.depositPhone) document.getElementById('deposit-phone').textContent = u.depositPhone; renderBalance(); renderDeposits(); renderRoom(); });
+    socket.on('balance_update', b => { myBalance = b; renderBalance(); });
+    socket.on('deposits_update', d => { myDeposits = d || []; renderDeposits(); });
+    socket.on('room_state', s => { if (s.stake === currentStake) { room = s; renderRoom(); } });
+    socket.on('countdown', d => { if (d.stake === currentStake) { room.countdown = d.countdown; document.getElementById('cs-timer').textContent = d.countdown; } });
+    socket.on('number_called', d => { if (d.stake === currentStake) { room.calledNumbers = d.calledNumbers; room.prizePool = d.prizePool; renderRoom(); } });
+    socket.on('error_msg', m => alert(m));
+    setInterval(syncUserHttp, 3000);
+  </script>
+</body>
+</html>
