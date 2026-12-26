@@ -14,7 +14,7 @@ const io = new Server(server, { cors: { origin: '*' } });
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-const BOT_TOKEN = (process.env.BOT_TOKEN || '9243861212:AAH2s6cNAiYSddlv5e-njlDOxDyjCf_mdME').trim();
+const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
 const ADMIN_ID = String(process.env.ADMIN_ID || '914411269').trim();
 const DEPOSIT_PHONE = (process.env.DEPOSIT_PHONE || '0973703656').trim();
 let WEBAPP_URL = (process.env.WEBAPP_URL || 'http://localhost:3000').trim();
@@ -452,15 +452,14 @@ io.on('connection', (socket) => {
 
 const PORT = process.env.PORT || 3000;
 (async () => {
-  if (process.env.PUBLIC_URL && process.env.PUBLIC_URL.startsWith('https://')) {
-    WEBAPP_URL = process.env.PUBLIC_URL.trim();
-  }
   try {
-    await bot.deleteWebHook({ drop_pending_updates: false });
-    const me = await bot.getMe();
-    console.log(`Bot connected: @${me.username} (${me.id})`);
-    if (WEBAPP_URL.startsWith('https://')) {
-      await bot.setChatMenuButton({ menu_button: { type: 'web_app', text: '▶️ Play', web_app: { url: WEBAPP_URL } } });
+    if (BOT_TOKEN) {
+      await bot.deleteWebHook({ drop_pending_updates: false });
+      const me = await bot.getMe();
+      console.log(`Bot connected: @${me.username} (${me.id})`);
+      if (WEBAPP_URL.startsWith('https://')) {
+        await bot.setChatMenuButton({ menu_button: { type: 'web_app', text: '▶️ Play', web_app: { url: WEBAPP_URL } } });
+      }
     }
   } catch (e) { console.error('[BOT_INIT_ERR]', e.message); }
   Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
