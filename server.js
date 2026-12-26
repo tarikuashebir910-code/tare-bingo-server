@@ -464,6 +464,36 @@ app.post('/api/withdraw', (req, res) => {
   if (!r.ok) return res.status(400).json(r);
   res.json(r);
 });
+app.post('/api/deposit/approve', (req, res) => {
+  const { depId, adminId } = req.body || {};
+  if (String(adminId || '') !== ADMIN_ID) return res.status(403).json({ ok: false, error: 'Admin only' });
+  const dep = db.deposits[depId];
+  if (!dep || dep.status !== 'pending') return res.status(404).json({ ok: false, error: 'Pending deposit not found' });
+  dep.status = 'approved';
+  if (dep.sms) db.usedSmsRefs[dep.sms.toUpperCase()] = depId;
+  creditUserBalance(dep.userId, dep.amount, dep);
+  if (bot) {
+    bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! ባላንስ: ${db.users[dep.userId].balance.toFixed(2)}`).catch(() => {});
+  }
+  res.json({ ok: true, balance: db.users[dep.userId].balance, deposit: dep });
+});
+
+app.post('/api/deposit/reject', (req, res) => {
+  const { depId, adminId } = req.body || {};
+  if (String(adminId || '') !== ADMIN_ID) return res.status(403).json({ ok: false, error: 'Admin only' });
+  const dep = db.deposits[depId];
+  if (!dep || dep.status !== 'pending') return res.status(404).json({ ok: false, error: 'Pending deposit not found' });
+  dep.status = 'rejected';
+  const u = ensureUser(dep.userId, dep.name);
+  const idx = u.deposits.findIndex(d => d.id === dep.id);
+  if (idx >= 0) u.deposits[idx].status = 'Rejected';
+  writeDbNow();
+  io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
+  if (bot) {
+    bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
+  }
+  res.json({ ok: true, deposit: dep });
+});
 
 io.on('connection', (socket) => {
   socket.on('auth', ({ initData, devUser }) => {
@@ -472,7 +502,7 @@ io.on('connection', (socket) => {
     const id = String(tgUser.id);
     const u = ensureUser(id, tgUser.username || tgUser.first_name || 'Player');
     saveDb(); socket.data.telegramId = id; socket.join(`user_${id}`);
-    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE });
+    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE, withdrawals: u.withdrawals });
   });
   socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
   socket.on('select_card', ({ stake, cardNumber }) => {
@@ -517,3 +547,4 @@ const PORT = process.env.PORT || 3000;
   Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
   server.listen(PORT, '0.0.0.0', () => console.log(`Tare Bingo AUTO Server running on port ${PORT} (DB: ${DB_FILE})`));
 })();
+
