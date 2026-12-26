@@ -584,7 +584,7 @@ io.on('connection', (socket) => {
     const displayName = formatTelegramDisplayName(tgUser, 'Player');
     const u = ensureUser(id, displayName);
     saveDb(); socket.data.telegramId = id; socket.join(`user_${id}`);
-    socket.emit('user_data', { id, name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE });
+    socket.emit('user_data', { id, name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE, withdrawals: u.withdrawals });
   });
   socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
   socket.on('select_card', ({ stake, cardNumber }) => {
@@ -629,3 +629,4 @@ const PORT = process.env.PORT || 3000;
   Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
   server.listen(PORT, '0.0.0.0', () => console.log(`Tare Bingo AUTO Server running on port ${PORT} (DB: ${DB_FILE})`));
 })();
+
