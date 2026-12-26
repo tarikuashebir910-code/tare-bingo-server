@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const http = require('http');
 const fs = require('fs');
@@ -17,26 +17,73 @@ app.use(express.static(path.join(__dirname, 'public')));
 const BOT_TOKEN = (process.env.BOT_TOKEN || '').trim();
 const ADMIN_ID = String(process.env.ADMIN_ID || '914411269').trim();
 const DEPOSIT_PHONE = (process.env.DEPOSIT_PHONE || '0973703656').trim();
-const WEBAPP_URL = (process.env.WEBAPP_URL || 'http://localhost:3000').trim();
+const DEFAULT_WEBAPP_URL = 'https://tare-bingo-server-2.onrender.com';
+const rawWebappUrl = (process.env.WEBAPP_URL || process.env.RENDER_EXTERNAL_URL || DEFAULT_WEBAPP_URL).trim();
+const WEBAPP_URL = rawWebappUrl.includes('your-service-name') ? DEFAULT_WEBAPP_URL : rawWebappUrl.replace(/\/+$/, '');
+
 const COMMISSION_RATE = 0.20;
 const TOTAL_CARDS = 600;
 const PICK_SECONDS = 20;
-const DB_FILE = path.join(__dirname, 'data.json');
 
-let db = { users: {}, ledger: { deposits: 0, withdrawals: 0, commission: 0 }, deposits: {} };
-if (fs.existsSync(DB_FILE)) {
-  try { db = JSON.parse(fs.readFileSync(DB_FILE, 'utf8')); } catch {}
+// Render Disk ካለ (ለምሳሌ DATA_DIR=/var/data) እዚያ ያስቀምጣል፤ ከሌለ በፕሮጀክቱ ስር
+const DATA_DIR = (process.env.DATA_DIR || __dirname).trim();
+fs.mkdirSync(DATA_DIR, { recursive: true });
+const DB_FILE = path.join(DATA_DIR, 'data.json');
+const LEGACY_DB_FILE = path.join(__dirname, 'data.json');
+
+let db = {
+  users: {},
+  ledger: { deposits: 0, withdrawals: 0, commission: 0 },
+  deposits: {},
+  withdrawals: {},
+  usedSmsRefs: {}
+};
+
+function loadDb() {
+  const sourceFile = fs.existsSync(DB_FILE)
+    ? DB_FILE
+    : (fs.existsSync(LEGACY_DB_FILE) ? LEGACY_DB_FILE : null);
+  if (!sourceFile) return;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(sourceFile, 'utf8'));
+    db = {
+      users: parsed.users || {},
+      ledger: {
+        deposits: Number(parsed.ledger?.deposits || 0),
+        withdrawals: Number(parsed.ledger?.withdrawals || 0),
+        commission: Number(parsed.ledger?.commission || 0)
+      },
+      deposits: parsed.deposits || {},
+      withdrawals: parsed.withdrawals || {},
+      usedSmsRefs: parsed.usedSmsRefs || {}
+    };
+  } catch (e) {
+    console.error('[DB_LOAD_ERR]', e.message);
+  }
+}
+loadDb();
+
+let saveTimer = null;
+function writeDbNow() {
+  const tmpFile = DB_FILE + '.tmp';
+  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2));
+  fs.renameSync(tmpFile, DB_FILE);
 }
 function saveDb() {
-  fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2));
+  if (saveTimer) clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    try { writeDbNow(); } catch (e) { console.error('[DB_SAVE_ERR]', e.message); }
+  }, 150);
 }
 
 function ensureUser(id, name = 'Player') {
   const key = String(id);
   if (!db.users[key]) {
-    db.users[key] = { name, balance: 0, gamesPlayed: 0, deposits: [] };
-  } else if (!Array.isArray(db.users[key].deposits)) {
-    db.users[key].deposits = [];
+    db.users[key] = { name, balance: 0, gamesPlayed: 0, deposits: [], withdrawals: [] };
+  } else {
+    if (!Array.isArray(db.users[key].deposits)) db.users[key].deposits = [];
+    if (!Array.isArray(db.users[key].withdrawals)) db.users[key].withdrawals = [];
   }
   return db.users[key];
 }
@@ -50,16 +97,13 @@ function creditUserBalance(userId, amount, depRecord = null) {
   if (depRecord) {
     const idx = user.deposits.findIndex(d => d.id === depRecord.id);
     const entry = {
-      id: depRecord.id,
-      amount: amt,
-      sms: depRecord.sms || '',
-      status: 'Verified',
-      time: depRecord.time || new Date().toLocaleTimeString()
+      id: depRecord.id, amount: amt, sms: depRecord.sms || '',
+      status: 'Verified', time: depRecord.time || new Date().toLocaleTimeString()
     };
     if (idx >= 0) user.deposits[idx] = entry;
     else user.deposits.unshift(entry);
   }
-  saveDb();
+  writeDbNow();
   io.to(`user_${key}`).emit('balance_update', user.balance);
   io.to(`user_${key}`).emit('deposits_update', user.deposits);
 }
@@ -120,7 +164,7 @@ function checkBingoPattern(grid, calledSet) {
 }
 
 function verifyInitData(initData) {
-  if (!initData) return null;
+  if (!initData || !BOT_TOKEN) return null;
   const params = new URLSearchParams(initData);
   const hash = params.get('hash');
   if (!hash) return null;
@@ -134,148 +178,222 @@ function verifyInitData(initData) {
   try { return JSON.parse(params.get('user')); } catch { return null; }
 }
 
-const bot = new TelegramBot(BOT_TOKEN, { polling: { params: { timeout: 25 } } });
+const bot = BOT_TOKEN ? new TelegramBot(BOT_TOKEN, { polling: { params: { timeout: 25 } } }) : null;
 const pendingDepositStep = {};
-
-bot.on('polling_error', (err) => console.error('[POLLING_ERROR]', err.code || '', err.message));
+const pendingWithdrawStep = {};
 
 function startMenuKeyboard() {
   const playBtn = WEBAPP_URL.startsWith('https://')
     ? { text: '▶️ Play (ታሬ ቢንጎ ክፈት)', web_app: { url: WEBAPP_URL } }
-    : { text: '▶️ Play (Local Link)', callback_data: 'play_info' };
+    : { text: '▶️ Play (Link)', callback_data: 'play_info' };
   return {
     inline_keyboard: [
       [playBtn],
       [
-        { text: '💰 ዲፖዚት አድርግ', callback_data: 'dep_start' },
+        { text: '💰 ዲፖዚት', callback_data: 'dep_start' },
+        { text: '💸 ወጪ', callback_data: 'wd_start' },
         { text: '👛 ባላንስ', callback_data: 'bal_check' }
       ]
     ]
   };
 }
 
-bot.onText(/\/start/, (msg) => {
-  const id = String(msg.from.id);
-  const user = ensureUser(id, msg.from.username || msg.from.first_name || 'Player');
-  saveDb();
-  const note = WEBAPP_URL.startsWith('https://') ? '' : `\n🌐 Local Web: ${WEBAPP_URL}`;
-  bot.sendMessage(
-    msg.chat.id,
-    `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ!\n📱 የዲፖዚት ስልክ: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr${note}`,
-    { reply_markup: startMenuKeyboard() }
-  ).catch(() => {});
-});
-
-bot.onText(/\/admin/, (msg) => {
-  if (String(msg.from.id) !== ADMIN_ID) return;
-  const pendingCount = Object.values(db.deposits).filter(d => d.status === 'pending').length;
-  bot.sendMessage(
-    msg.chat.id,
-    `📊 ታሬ ቢንጎ - የአድሚን ሪፖርት\n👥 ተጫዋቾች: ${Object.keys(db.users).length}\n⏳ Pending: ${pendingCount}\n💰 Deposits: ${db.ledger.deposits.toFixed(2)} Birr\n🏦 Commission: ${db.ledger.commission.toFixed(2)} Birr`
-  ).catch(() => {});
-});
-
-bot.on('callback_query', (q) => {
-  const chatId = q.message.chat.id;
-  const fromId = String(q.from.id);
-  if (q.data === 'play_info') {
-    bot.answerCallbackQuery(q.id).catch(() => {});
-    return bot.sendMessage(chatId, `🌐 Local Web: ${WEBAPP_URL}\nለቴሌግራም Mini App በRender/HTTPS ያዘምኑ።`);
-  }
-  if (q.data === 'bal_check') {
-    const u = ensureUser(fromId);
-    bot.answerCallbackQuery(q.id).catch(() => {});
-    return bot.sendMessage(chatId, `👛 ባላንስዎ: ${u.balance.toFixed(2)} Birr`);
-  }
-  if (q.data === 'dep_start') {
-    pendingDepositStep[fromId] = true;
-    bot.answerCallbackQuery(q.id).catch(() => {});
-    return bot.sendMessage(chatId, `📱 ወደ ${DEPOSIT_PHONE} ብር ከላኩ በኋላ መጠኑን (ለምሳሌ 50) ይጻፉ፡`);
-  }
-  if (q.data.startsWith('dep_ok_') || q.data.startsWith('dep_no_')) {
-    if (fromId !== ADMIN_ID) return bot.answerCallbackQuery(q.id, { text: 'Admin only' }).catch(() => {});
-    const approve = q.data.startsWith('dep_ok_');
-    const depId = q.data.replace(/^dep_(ok|no)_/, '');
-    const dep = db.deposits[depId];
-    if (!dep || dep.status !== 'pending') return bot.answerCallbackQuery(q.id, { text: 'Already processed' }).catch(() => {});
-    dep.status = approve ? 'approved' : 'rejected';
-    if (approve) {
-      creditUserBalance(dep.userId, dep.amount, dep);
-      bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! አዲስ ባላንስ: ${db.users[dep.userId].balance.toFixed(2)} Birr`).catch(() => {});
-    } else {
-      const u = ensureUser(dep.userId, dep.name);
-      const idx = u.deposits.findIndex(d => d.id === dep.id);
-      if (idx >= 0) u.deposits[idx].status = 'Rejected';
-      saveDb();
-      io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
-      bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
-    }
-    bot.answerCallbackQuery(q.id, { text: approve ? 'Credited!' : 'Rejected' }).catch(() => {});
-    bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: q.message.message_id }).catch(() => {});
-  }
-});
-
-bot.on('message', (msg) => {
-  const fromId = String(msg.from.id);
-  if (!pendingDepositStep[fromId] || !msg.text || msg.text.startsWith('/')) return;
-  const amount = parseFloat(msg.text.trim());
-  if (isNaN(amount) || amount < 5) return bot.sendMessage(msg.chat.id, 'እባክዎ ከ5 Birr በላይ ያስገቡ።');
-  delete pendingDepositStep[fromId];
+function createDepositRequest(userId, name, amount, sms) {
+  const cleanSms = String(sms || '').trim();
+  const dup = cleanSms && db.usedSmsRefs[cleanSms.toUpperCase()];
   const depId = 'D' + Date.now();
-  const name = msg.from.username || msg.from.first_name || 'Player';
   const time = new Date().toLocaleTimeString();
-  const dep = { id: depId, userId: fromId, name, amount, sms: 'Telegram Deposit', status: 'pending', time };
+  const dep = { id: depId, userId: String(userId), name: name || 'Player', amount: Number(amount), sms: cleanSms, duplicateWarning: Boolean(dup), status: 'pending', time };
   db.deposits[depId] = dep;
-  const u = ensureUser(fromId, name);
-  u.deposits.unshift({ id: depId, amount, sms: 'Telegram Deposit', status: 'Pending', time });
-  saveDb();
-  io.to(`user_${fromId}`).emit('deposits_update', u.deposits);
-  bot.sendMessage(msg.chat.id, `⏳ ጥያቄዎ (${amount} Birr) ተልኳል። Ref: ${depId}`).catch(() => {});
-  bot.sendMessage(
-    ADMIN_ID,
-    `💳 አዲስ ዲፖዚት\n👤 ${name} (${fromId})\n💵 ${amount} Birr\n🔖 ${depId}`,
-    { reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] } }
-  ).catch(() => {});
-});
+  const u = ensureUser(userId, name || 'Player');
+  u.deposits.unshift({ id: depId, amount: dep.amount, sms: cleanSms, status: 'Pending', time });
+  writeDbNow();
+  io.to(`user_${userId}`).emit('deposits_update', u.deposits);
+  const warn = dup ? `\n⚠️ Duplicate Ref: ${dup}` : '';
+  if (bot) {
+    bot.sendMessage(ADMIN_ID, `💳 አዲስ ዲፖዚት\n👤 ${dep.name} (${dep.userId})\n💵 ${dep.amount} Birr\n📝 ${cleanSms || '-'}\n🔖 ${depId}${warn}`, {
+      reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] }
+    }).catch(() => {});
+  }
+  return u.deposits[0];
+}
+
+function createWithdrawRequest(userId, name, amount, phone) {
+  const key = String(userId);
+  const amt = Number(amount);
+  const cleanPhone = String(phone || '').trim();
+  if (isNaN(amt) || amt < 10) return { ok: false, error: 'ዝቅተኛ ወጪ 10 Birr ነው።' };
+  if (!/^09\d{8}$/.test(cleanPhone)) return { ok: false, error: 'ትክክለኛ 09XXXXXXXX ስልክ ያስገቡ።' };
+  const u = ensureUser(key, name || 'Player');
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለዎትም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const wdId = 'W' + Date.now();
+  const time = new Date().toLocaleTimeString();
+  const wd = { id: wdId, userId: key, name: u.name, amount: amt, phone: cleanPhone, status: 'pending', time };
+  db.withdrawals[wdId] = wd;
+  u.withdrawals.unshift({ id: wdId, amount: amt, phone: cleanPhone, status: 'Pending', time });
+  writeDbNow();
+  io.to(`user_${key}`).emit('balance_update', u.balance);
+  io.to(`user_${key}`).emit('withdrawals_update', u.withdrawals);
+  if (bot) {
+    bot.sendMessage(ADMIN_ID, `💸 አዲስ ወጪ\n👤 ${u.name} (${key})\n💵 ${amt} Birr\n📱 ${cleanPhone}\n🔖 ${wdId}`, {
+      reply_markup: { inline_keyboard: [[{ text: '✅ ተከፍሏል', callback_data: `wd_ok_${wdId}` }, { text: '↩️ መልስ', callback_data: `wd_no_${wdId}` }]] }
+    }).catch(() => {});
+  }
+  return { ok: true, withdrawal: u.withdrawals[0], balance: u.balance };
+}
+
+if (bot) {
+  bot.on('polling_error', (err) => console.error('[POLLING_ERROR]', err.code || '', err.message));
+
+  bot.onText(/\/start/, (msg) => {
+    const id = String(msg.from.id);
+    const user = ensureUser(id, msg.from.username || msg.from.first_name || 'Player');
+    writeDbNow();
+    bot.sendMessage(
+      msg.chat.id,
+      `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ!\n📱 ዲፖዚት: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr\n🌐 Mini App: ${WEBAPP_URL}`,
+      { reply_markup: startMenuKeyboard() }
+    ).catch(() => {});
+  });
+
+  bot.onText(/\/admin/, (msg) => {
+    if (String(msg.from.id) !== ADMIN_ID) return;
+    const pDep = Object.values(db.deposits).filter(d => d.status === 'pending').length;
+    const pWd = Object.values(db.withdrawals).filter(w => w.status === 'pending').length;
+    const text =
+      `📊 ታሬ ቢንጎ - የአድሚን ሪፖርት\n` +
+      `👥 ተጫዋቾች: ${Object.keys(db.users).length}\n` +
+      `⏳ Pending: Dep ${pDep} | Wd ${pWd}\n` +
+      `💰 Deposits: ${db.ledger.deposits.toFixed(2)} Birr\n` +
+      `💸 Withdrawals: ${db.ledger.withdrawals.toFixed(2)} Birr\n` +
+      `🏦 Commission: ${db.ledger.commission.toFixed(2)} Birr\n` +
+      `🌐 Mini App: ${WEBAPP_URL}`;
+    bot.sendMessage(msg.chat.id, text, { reply_markup: startMenuKeyboard() }).catch(() => {});
+  });
+
+  bot.on('callback_query', (q) => {
+    const chatId = q.message.chat.id;
+    const fromId = String(q.from.id);
+    if (q.data === 'play_info') {
+      bot.answerCallbackQuery(q.id).catch(() => {});
+      return bot.sendMessage(chatId, `🌐 Mini App: ${WEBAPP_URL}`, { reply_markup: startMenuKeyboard() });
+    }
+    if (q.data === 'bal_check') {
+      const u = ensureUser(fromId);
+      bot.answerCallbackQuery(q.id).catch(() => {});
+      return bot.sendMessage(chatId, `👛 ባላንስዎ: ${u.balance.toFixed(2)} Birr`);
+    }
+    if (q.data === 'dep_start') {
+      pendingDepositStep[fromId] = true;
+      delete pendingWithdrawStep[fromId];
+      bot.answerCallbackQuery(q.id).catch(() => {});
+      return bot.sendMessage(chatId, `📱 ወደ ${DEPOSIT_PHONE} ከላኩ በኋላ መጠኑን ይጻፉ፡`);
+    }
+    if (q.data === 'wd_start') {
+      pendingWithdrawStep[fromId] = { step: 'amount' };
+      delete pendingDepositStep[fromId];
+      bot.answerCallbackQuery(q.id).catch(() => {});
+      return bot.sendMessage(chatId, '💸 የሚወጡትን ብር ይጻፉ (min 10):');
+    }
+
+    if (q.data.startsWith('dep_ok_') || q.data.startsWith('dep_no_')) {
+      if (fromId !== ADMIN_ID) return bot.answerCallbackQuery(q.id, { text: 'Admin only' }).catch(() => {});
+      const ok = q.data.startsWith('dep_ok_');
+      const depId = q.data.replace(/^dep_(ok|no)_/, '');
+      const dep = db.deposits[depId];
+      if (!dep || dep.status !== 'pending') return bot.answerCallbackQuery(q.id, { text: 'Done' }).catch(() => {});
+      dep.status = ok ? 'approved' : 'rejected';
+      if (ok) {
+        if (dep.sms) db.usedSmsRefs[dep.sms.toUpperCase()] = depId;
+        creditUserBalance(dep.userId, dep.amount, dep);
+        bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! ባላንስ: ${db.users[dep.userId].balance.toFixed(2)}`).catch(() => {});
+      } else {
+        const u = ensureUser(dep.userId, dep.name);
+        const idx = u.deposits.findIndex(d => d.id === dep.id);
+        if (idx >= 0) u.deposits[idx].status = 'Rejected';
+        writeDbNow();
+        io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
+        bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
+      }
+      bot.answerCallbackQuery(q.id, { text: ok ? 'Credited' : 'Rejected' }).catch(() => {});
+      bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: q.message.message_id }).catch(() => {});
+    }
+
+    if (q.data.startsWith('wd_ok_') || q.data.startsWith('wd_no_')) {
+      if (fromId !== ADMIN_ID) return bot.answerCallbackQuery(q.id, { text: 'Admin only' }).catch(() => {});
+      const ok = q.data.startsWith('wd_ok_');
+      const wdId = q.data.replace(/^wd_(ok|no)_/, '');
+      const wd = db.withdrawals[wdId];
+      if (!wd || wd.status !== 'pending') return bot.answerCallbackQuery(q.id, { text: 'Done' }).catch(() => {});
+      const u = ensureUser(wd.userId, wd.name);
+      const idx = u.withdrawals.findIndex(w => w.id === wd.id);
+      if (ok) {
+        wd.status = 'paid';
+        db.ledger.withdrawals = Number((db.ledger.withdrawals + wd.amount).toFixed(2));
+        if (idx >= 0) u.withdrawals[idx].status = 'Paid';
+        writeDbNow();
+        io.to(`user_${wd.userId}`).emit('withdrawals_update', u.withdrawals);
+        bot.sendMessage(wd.userId, `✅ ወጪዎ (${wd.amount} Birr) ተልኳል።`).catch(() => {});
+      } else {
+        wd.status = 'refunded';
+        u.balance = Number((u.balance + wd.amount).toFixed(2));
+        if (idx >= 0) u.withdrawals[idx].status = 'Refunded';
+        writeDbNow();
+        io.to(`user_${wd.userId}`).emit('balance_update', u.balance);
+        io.to(`user_${wd.userId}`).emit('withdrawals_update', u.withdrawals);
+        bot.sendMessage(wd.userId, `↩️ ወጪዎ (${wd.amount} Birr) ተመልሷል። ባላንስ: ${u.balance.toFixed(2)}`).catch(() => {});
+      }
+      bot.answerCallbackQuery(q.id, { text: ok ? 'Paid' : 'Refunded' }).catch(() => {});
+      bot.editMessageReplyMarkup({ inline_keyboard: [] }, { chat_id: chatId, message_id: q.message.message_id }).catch(() => {});
+    }
+  });
+
+  bot.on('message', (msg) => {
+    const fromId = String(msg.from.id);
+    if (!msg.text || msg.text.startsWith('/')) return;
+    if (pendingDepositStep[fromId]) {
+      const amount = parseFloat(msg.text.trim());
+      if (isNaN(amount) || amount < 5) return bot.sendMessage(msg.chat.id, 'ቢያንስ 5 Birr ያስገቡ።');
+      delete pendingDepositStep[fromId];
+      const rec = createDepositRequest(fromId, msg.from.username || msg.from.first_name || 'Player', amount, 'Telegram Deposit');
+      return bot.sendMessage(msg.chat.id, `⏳ ተልኳል (${amount} Birr) Ref: ${rec.id}`).catch(() => {});
+    }
+    if (pendingWithdrawStep[fromId]) {
+      const st = pendingWithdrawStep[fromId];
+      if (st.step === 'amount') {
+        const amount = parseFloat(msg.text.trim());
+        if (isNaN(amount) || amount < 10) return bot.sendMessage(msg.chat.id, 'ቢያንስ 10 Birr።');
+        if (ensureUser(fromId).balance < amount) return bot.sendMessage(msg.chat.id, 'በቂ ባላንስ የለም።');
+        pendingWithdrawStep[fromId] = { step: 'phone', amount };
+        return bot.sendMessage(msg.chat.id, '📱 ስልክ (09XXXXXXXX) ይጻፉ፡');
+      }
+      if (st.step === 'phone') {
+        delete pendingWithdrawStep[fromId];
+        const res = createWithdrawRequest(fromId, msg.from.username || msg.from.first_name || 'Player', st.amount, msg.text.trim());
+        return bot.sendMessage(msg.chat.id, res.ok ? `⏳ ወጪ ተልኳል Ref: ${res.withdrawal.id}` : `❌ ${res.error}`).catch(() => {});
+      }
+    }
+  });
+}
 
 const rooms = {};
+const cardLocks = new Set();
 [5, 10, 20, 50, 100].forEach(stake => {
-  rooms[stake] = {
-    stake, roundId: 1, status: 'countdown', countdown: PICK_SECONDS,
-    takenCards: {}, players: {}, calledNumbers: [],
-    totalPot: 0, prizePool: 0, commissionCut: 0, winningCard: null,
-    timer: null, caller: null, resetTimer: null
-  };
+  rooms[stake] = { stake, roundId: 1, status: 'countdown', countdown: PICK_SECONDS, takenCards: {}, players: {}, calledNumbers: [], totalPot: 0, prizePool: 0, commissionCut: 0, winningCard: null, timer: null, caller: null, resetTimer: null };
 });
-
-function roomSnapshot(room) {
-  return {
-    stake: room.stake, roundId: room.roundId, totalCards: TOTAL_CARDS,
-    status: room.status, countdown: room.countdown, takenCards: room.takenCards,
-    players: room.players, calledNumbers: room.calledNumbers, totalPot: room.totalPot,
-    prizePool: room.prizePool, commissionCut: room.commissionCut, winningCard: room.winningCard
-  };
-}
-
-function broadcastRoom(stake) {
-  io.to(`room_${stake}`).emit('room_state', roomSnapshot(rooms[stake]));
-}
+function roomSnapshot(room) { return { stake: room.stake, roundId: room.roundId, totalCards: TOTAL_CARDS, status: room.status, countdown: room.countdown, takenCards: room.takenCards, players: room.players, calledNumbers: room.calledNumbers, totalPot: room.totalPot, prizePool: room.prizePool, commissionCut: room.commissionCut, winningCard: room.winningCard }; }
+function broadcastRoom(stake) { io.to(`room_${stake}`).emit('room_state', roomSnapshot(rooms[stake])); }
 
 function startCountdown(stake) {
   const room = rooms[stake];
   if (room.timer) clearInterval(room.timer);
   if (room.caller) { clearInterval(room.caller); room.caller = null; }
-  room.status = 'countdown';
-  room.countdown = PICK_SECONDS;
-  broadcastRoom(stake);
+  room.status = 'countdown'; room.countdown = PICK_SECONDS; broadcastRoom(stake);
   room.timer = setInterval(() => {
     room.countdown--;
     io.to(`room_${stake}`).emit('countdown', { stake, countdown: room.countdown });
-    if (room.countdown <= 0) {
-      clearInterval(room.timer);
-      room.timer = null;
-      startAutoGame(stake);
-    }
+    if (room.countdown <= 0) { clearInterval(room.timer); room.timer = null; startAutoGame(stake); }
   }, 1000);
 }
 
@@ -286,48 +404,35 @@ function startAutoGame(stake) {
     room.players['auto_bot'] = { telegramId: 'auto_bot', name: 'Tare Bot', cards: [generateCardByNumber(pickNo)] };
     room.takenCards[pickNo] = { telegramId: 'auto_bot', name: 'Tare Bot' };
   }
-
-  room.status = 'playing';
-  room.calledNumbers = [];
-  room.winningCard = null;
+  room.status = 'playing'; room.calledNumbers = []; room.winningCard = null;
   db.ledger.commission = Number((db.ledger.commission + room.commissionCut).toFixed(2));
-  saveDb();
-  broadcastRoom(stake);
-
+  saveDb(); broadcastRoom(stake);
   const pool = Array.from({ length: 75 }, (_, i) => i + 1).sort(() => Math.random() - 0.5);
   room.caller = setInterval(() => {
     if (room.status !== 'playing') { clearInterval(room.caller); room.caller = null; return; }
     if (!pool.length) { clearInterval(room.caller); room.caller = null; return finishRound(stake, null); }
-    const num = pool.pop();
-    room.calledNumbers.push(num);
+    const num = pool.pop(); room.calledNumbers.push(num);
     const calledSet = new Set(room.calledNumbers);
-
     let winnerInfo = null;
     for (const p of Object.values(room.players)) {
       for (const c of p.cards) {
         const hit = checkBingoPattern(c.grid, calledSet);
-        if (hit) {
-          winnerInfo = { telegramId: p.telegramId, name: p.name, cardNum: c.number, grid: c.grid, pattern: hit.pattern, cells: hit.cells };
-          break;
-        }
+        if (hit) { winnerInfo = { telegramId: p.telegramId, name: p.name, cardNum: c.number, grid: c.grid, pattern: hit.pattern, cells: hit.cells }; break; }
       }
       if (winnerInfo) break;
     }
-
     io.to(`room_${stake}`).emit('number_called', { stake, number: num, calledNumbers: room.calledNumbers, prizePool: room.prizePool });
     if (winnerInfo) { clearInterval(room.caller); room.caller = null; finishRound(stake, winnerInfo); }
   }, 1700);
 }
 
 function finishRound(stake, winnerInfo) {
-  const room = rooms[stake];
-  room.status = 'finished';
-  const prize = room.prizePool;
+  const room = rooms[stake]; room.status = 'finished'; const prize = room.prizePool;
   if (winnerInfo) {
     if (winnerInfo.telegramId !== 'auto_bot') {
       const u = ensureUser(winnerInfo.telegramId, winnerInfo.name);
       u.balance = Number((u.balance + prize).toFixed(2));
-      saveDb();
+      writeDbNow();
       io.to(`user_${winnerInfo.telegramId}`).emit('balance_update', u.balance);
     }
     room.winningCard = { ...winnerInfo, prize };
@@ -335,36 +440,29 @@ function finishRound(stake, winnerInfo) {
   broadcastRoom(stake);
   if (room.resetTimer) clearTimeout(room.resetTimer);
   room.resetTimer = setTimeout(() => {
-    room.roundId += 1;
-    room.takenCards = {}; room.players = {}; room.calledNumbers = [];
+    room.roundId += 1; room.takenCards = {}; room.players = {}; room.calledNumbers = [];
     room.totalPot = 0; room.prizePool = 0; room.commissionCut = 0; room.winningCard = null;
     startCountdown(stake);
   }, 5000);
 }
 
+app.get('/health', (req, res) => res.json({ ok: true, webappUrl: WEBAPP_URL, dbFile: DB_FILE }));
 app.get('/api/user/:id', (req, res) => {
   const u = ensureUser(req.params.id);
-  res.json({ ok: true, id: String(req.params.id), name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits });
+  res.json({ ok: true, id: String(req.params.id), name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals });
 });
-
 app.post('/api/deposit', (req, res) => {
   const { userId, name, amount, sms } = req.body || {};
   const amt = Number(amount);
-  if (!userId || isNaN(amt) || amt < 5) return res.status(400).json({ ok: false, error: 'Invalid deposit' });
-  const depId = 'D' + Date.now();
-  const time = new Date().toLocaleTimeString();
-  const dep = { id: depId, userId: String(userId), name: name || 'Player', amount: amt, sms: sms || '', status: 'pending', time };
-  db.deposits[depId] = dep;
-  const u = ensureUser(userId, name || 'Player');
-  u.deposits.unshift({ id: depId, amount: amt, sms: sms || '', status: 'Pending', time });
-  saveDb();
-  io.to(`user_${userId}`).emit('deposits_update', u.deposits);
-  bot.sendMessage(
-    ADMIN_ID,
-    `💳 አዲስ ዲፖዚት (Mini App)\n👤 ${dep.name} (${dep.userId})\n💵 ${amt} Birr\n📝 ${sms || '-'}\n🔖 ${depId}`,
-    { reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] } }
-  ).catch(() => {});
-  res.json({ ok: true, deposit: u.deposits[0] });
+  if (!userId || isNaN(amt) || amt < 5) return res.status(400).json({ ok: false, error: 'ቢያንስ 5 Birr ያስገቡ።' });
+  res.json({ ok: true, deposit: createDepositRequest(userId, name, amt, sms) });
+});
+app.post('/api/withdraw', (req, res) => {
+  const { userId, name, amount, phone } = req.body || {};
+  if (!userId) return res.status(400).json({ ok: false, error: 'User ID ያስፈልጋል።' });
+  const r = createWithdrawRequest(userId, name, amount, phone);
+  if (!r.ok) return res.status(400).json(r);
+  res.json(r);
 });
 
 io.on('connection', (socket) => {
@@ -373,58 +471,49 @@ io.on('connection', (socket) => {
     if (!tgUser || !tgUser.id) return;
     const id = String(tgUser.id);
     const u = ensureUser(id, tgUser.username || tgUser.first_name || 'Player');
-    saveDb();
-    socket.data.telegramId = id;
-    socket.join(`user_${id}`);
-    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, depositPhone: DEPOSIT_PHONE });
+    saveDb(); socket.data.telegramId = id; socket.join(`user_${id}`);
+    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE });
   });
-
-  socket.on('join_room', (stake) => {
-    const room = rooms[Number(stake)];
-    if (!room) return;
-    socket.join(`room_${room.stake}`);
-    socket.emit('room_state', roomSnapshot(room));
-  });
-
+  socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
   socket.on('select_card', ({ stake, cardNumber }) => {
-    const id = socket.data.telegramId;
-    const room = rooms[Number(stake)];
-    const cardNo = Number(cardNumber);
-    const user = ensureUser(id);
+    const id = socket.data.telegramId; const room = rooms[Number(stake)]; const cardNo = Number(cardNumber); const user = ensureUser(id);
     if (!id || !room) return socket.emit('error_msg', 'መጀመሪያ ይግቡ።');
-    if (room.status === 'playing' || room.status === 'finished') return socket.emit('error_msg', 'ዙሩ ተጀምሯል።');
+    if (room.status !== 'countdown') return socket.emit('error_msg', 'ዙሩ ተጀምሯል።');
     if (!Number.isInteger(cardNo) || cardNo < 1 || cardNo > TOTAL_CARDS) return socket.emit('error_msg', '1-600 ይምረጡ።');
-    if (room.takenCards[cardNo]) return socket.emit('error_msg', `ካርቴላ #${cardNo} ተይዟል።`);
-
-    if (user.balance >= room.stake) {
+    const lockKey = `${room.stake}_${cardNo}`;
+    if (cardLocks.has(lockKey)) return socket.emit('error_msg', 'ሌላ ተጫዋች እየመረጠው ነው።');
+    cardLocks.add(lockKey);
+    try {
+      if (room.takenCards[cardNo]) return socket.emit('error_msg', `ካርቴላ #${cardNo} ተይዟል።`);
+      if (user.balance < room.stake) return socket.emit('error_msg', `በቂ ባላንስ የለዎትም (${room.stake} Birr ያስፈልጋል)።`);
       user.balance = Number((user.balance - room.stake).toFixed(2));
-      const totalBought = Object.keys(room.takenCards).filter(k => room.takenCards[k].telegramId !== 'auto_bot').length + 1;
-      room.totalPot = totalBought * room.stake;
-      room.commissionCut = room.totalPot * COMMISSION_RATE;
-      room.prizePool = room.totalPot - room.commissionCut;
-    }
-    user.gamesPlayed = (user.gamesPlayed || 0) + 1;
-    saveDb();
-
-    if (!room.players[id]) room.players[id] = { telegramId: id, name: user.name, cards: [] };
-    room.players[id].cards.push(generateCardByNumber(cardNo));
-    room.takenCards[cardNo] = { telegramId: id, name: user.name };
-
-    io.to(`user_${id}`).emit('balance_update', user.balance);
-    broadcastRoom(room.stake);
+      user.gamesPlayed = (user.gamesPlayed || 0) + 1;
+      if (!room.players[id]) room.players[id] = { telegramId: id, name: user.name, cards: [] };
+      room.players[id].cards.push(generateCardByNumber(cardNo));
+      room.takenCards[cardNo] = { telegramId: id, name: user.name };
+      const humanCount = Object.values(room.takenCards).filter(t => t.telegramId !== 'auto_bot').length;
+      room.totalPot = Number((humanCount * room.stake).toFixed(2));
+      room.commissionCut = Number((room.totalPot * COMMISSION_RATE).toFixed(2));
+      room.prizePool = Number((room.totalPot - room.commissionCut).toFixed(2));
+      writeDbNow();
+      io.to(`user_${id}`).emit('balance_update', user.balance);
+      broadcastRoom(room.stake);
+    } finally { cardLocks.delete(lockKey); }
   });
 });
 
 const PORT = process.env.PORT || 3000;
 (async () => {
   try {
-    await bot.deleteWebHook({ drop_pending_updates: false });
-    const me = await bot.getMe();
-    console.log(`Bot connected: @${me.username} (${me.id})`);
-    if (WEBAPP_URL.startsWith('https://')) {
-      await bot.setChatMenuButton({ menu_button: { type: 'web_app', text: '▶️ Play', web_app: { url: WEBAPP_URL } } });
+    if (bot) {
+      await bot.deleteWebHook({ drop_pending_updates: false });
+      const me = await bot.getMe();
+      console.log(`Bot connected: @${me.username} (${me.id}) -> ${WEBAPP_URL}`);
+      if (WEBAPP_URL.startsWith('https://')) {
+        await bot.setChatMenuButton({ menu_button: { type: 'web_app', text: '▶️ Play', web_app: { url: WEBAPP_URL } } });
+      }
     }
   } catch (e) { console.error('[BOT_INIT_ERR]', e.message); }
   Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
-  server.listen(PORT, () => console.log(`Tare Bingo AUTO Server running on port ${PORT}`));
+  server.listen(PORT, '0.0.0.0', () => console.log(`Tare Bingo AUTO Server running on port ${PORT} (DB: ${DB_FILE})`));
 })();
