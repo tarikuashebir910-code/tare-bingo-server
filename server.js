@@ -25,7 +25,6 @@ const COMMISSION_RATE = 0.20;
 const TOTAL_CARDS = 600;
 const PICK_SECONDS = 20;
 
-// Render Disk ካለ (ለምሳሌ DATA_DIR=/var/data) እዚያ ያስቀምጣል፤ ከሌለ በፕሮጀክቱ ስር
 const DATA_DIR = (process.env.DATA_DIR || __dirname).trim();
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const DB_FILE = path.join(DATA_DIR, 'data.json');
@@ -77,15 +76,39 @@ function saveDb() {
   }, 150);
 }
 
-function ensureUser(id, name = 'Player') {
+function formatTelegramDisplayName(tgUser, fallback = 'Player') {
+  if (!tgUser) return fallback;
+  if (tgUser.username) return `@${String(tgUser.username).replace(/^@/, '')}`;
+  const full = [tgUser.first_name, tgUser.last_name].filter(Boolean).join(' ').trim();
+  return full || fallback;
+}
+
+function ensureUser(id, name = 'Player', phone = '') {
   const key = String(id);
   if (!db.users[key]) {
-    db.users[key] = { name, balance: 0, gamesPlayed: 0, deposits: [], withdrawals: [] };
+    db.users[key] = { name, phone: phone || '', balance: 0, gamesPlayed: 0, deposits: [], withdrawals: [] };
   } else {
+    if (name && name !== 'Player') db.users[key].name = name;
+    if (phone) db.users[key].phone = phone;
     if (!Array.isArray(db.users[key].deposits)) db.users[key].deposits = [];
     if (!Array.isArray(db.users[key].withdrawals)) db.users[key].withdrawals = [];
   }
   return db.users[key];
+}
+
+function emitUserProfile(userId) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  io.to(`user_${key}`).emit('user_data', {
+    id: key,
+    name: u.name,
+    phone: u.phone || '',
+    balance: u.balance,
+    gamesPlayed: u.gamesPlayed,
+    deposits: u.deposits,
+    withdrawals: u.withdrawals,
+    depositPhone: DEPOSIT_PHONE
+  });
 }
 
 function creditUserBalance(userId, amount, depRecord = null) {
@@ -182,6 +205,14 @@ const bot = BOT_TOKEN ? new TelegramBot(BOT_TOKEN, { polling: { params: { timeou
 const pendingDepositStep = {};
 const pendingWithdrawStep = {};
 
+function phoneRequestKeyboard() {
+  return {
+    keyboard: [[{ text: '📱 Share Your Phone Number', request_contact: true }]],
+    resize_keyboard: true,
+    one_time_keyboard: true
+  };
+}
+
 function startMenuKeyboard() {
   const playBtn = WEBAPP_URL.startsWith('https://')
     ? { text: '▶️ Play (ታሬ ቢንጎ ክፈት)', web_app: { url: WEBAPP_URL } }
@@ -203,15 +234,16 @@ function createDepositRequest(userId, name, amount, sms) {
   const dup = cleanSms && db.usedSmsRefs[cleanSms.toUpperCase()];
   const depId = 'D' + Date.now();
   const time = new Date().toLocaleTimeString();
-  const dep = { id: depId, userId: String(userId), name: name || 'Player', amount: Number(amount), sms: cleanSms, duplicateWarning: Boolean(dup), status: 'pending', time };
-  db.deposits[depId] = dep;
   const u = ensureUser(userId, name || 'Player');
+  const dep = { id: depId, userId: String(userId), name: u.name, phone: u.phone || '', amount: Number(amount), sms: cleanSms, duplicateWarning: Boolean(dup), status: 'pending', time };
+  db.deposits[depId] = dep;
   u.deposits.unshift({ id: depId, amount: dep.amount, sms: cleanSms, status: 'Pending', time });
   writeDbNow();
   io.to(`user_${userId}`).emit('deposits_update', u.deposits);
   const warn = dup ? `\n⚠️ Duplicate Ref: ${dup}` : '';
+  const phoneLine = u.phone ? `\n📱 ${u.phone}` : '';
   if (bot) {
-    bot.sendMessage(ADMIN_ID, `💳 አዲስ ዲፖዚት\n👤 ${dep.name} (${dep.userId})\n💵 ${dep.amount} Birr\n📝 ${cleanSms || '-'}\n🔖 ${depId}${warn}`, {
+    bot.sendMessage(ADMIN_ID, `💳 አዲስ ዲፖዚት\n👤 ${u.name} (${dep.userId})${phoneLine}\n💵 ${dep.amount} Birr\n📝 ${cleanSms || '-'}\n🔖 ${depId}${warn}`, {
       reply_markup: { inline_keyboard: [[{ text: '✅ አጽድቅ', callback_data: `dep_ok_${depId}` }, { text: '❌ ውድቅ', callback_data: `dep_no_${depId}` }]] }
     }).catch(() => {});
   }
@@ -221,11 +253,12 @@ function createDepositRequest(userId, name, amount, sms) {
 function createWithdrawRequest(userId, name, amount, phone) {
   const key = String(userId);
   const amt = Number(amount);
-  const cleanPhone = String(phone || '').trim();
+  const u = ensureUser(key, name || 'Player');
+  const cleanPhone = String(phone || u.phone || '').trim();
   if (isNaN(amt) || amt < 10) return { ok: false, error: 'ዝቅተኛ ወጪ 10 Birr ነው።' };
   if (!/^09\d{8}$/.test(cleanPhone)) return { ok: false, error: 'ትክክለኛ 09XXXXXXXX ስልክ ያስገቡ።' };
-  const u = ensureUser(key, name || 'Player');
   if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለዎትም።' };
+  u.phone = cleanPhone;
   u.balance = Number((u.balance - amt).toFixed(2));
   const wdId = 'W' + Date.now();
   const time = new Date().toLocaleTimeString();
@@ -248,11 +281,38 @@ if (bot) {
 
   bot.onText(/\/start/, (msg) => {
     const id = String(msg.from.id);
-    const user = ensureUser(id, msg.from.username || msg.from.first_name || 'Player');
+    const displayName = formatTelegramDisplayName(msg.from, 'Player');
+    const user = ensureUser(id, displayName);
     writeDbNow();
+    if (!user.phone) {
+      bot.sendMessage(
+        msg.chat.id,
+        `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ (${displayName})!\nለመቀጠል እባክዎ ከታች ያለውን "Share Your Phone Number" በመጫን ስልክዎን ያጋሩ።`,
+        { reply_markup: phoneRequestKeyboard() }
+      ).catch(() => {});
+      return;
+    }
     bot.sendMessage(
       msg.chat.id,
-      `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ!\n📱 ዲፖዚት: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr\n🌐 Mini App: ${WEBAPP_URL}`,
+      `🎯 እንኳን ወደ ታሬ ቢንጎ በደህና መጡ (${user.name})!\n📱 ስልክ: ${user.phone}\n💳 ዲፖዚት: ${DEPOSIT_PHONE}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr\n🌐 Mini App: ${WEBAPP_URL}`,
+      { reply_markup: startMenuKeyboard() }
+    ).catch(() => {});
+  });
+
+  bot.on('contact', (msg) => {
+    const contact = msg.contact;
+    if (!contact) return;
+    const id = String(msg.from.id);
+    const rawPhone = String(contact.phone_number || '').replace(/\s+/g, '');
+    const normPhone = rawPhone.startsWith('+251') ? '0' + rawPhone.slice(4) : (rawPhone.startsWith('251') ? '0' + rawPhone.slice(3) : rawPhone);
+    const displayName = formatTelegramDisplayName(msg.from, contact.first_name || 'Player');
+    const user = ensureUser(id, displayName, normPhone);
+    writeDbNow();
+    emitUserProfile(id);
+    bot.sendMessage(msg.chat.id, `✅ ስልክዎ (${normPhone}) ተመዝግቦ ወደ Mini App ተልኳል።`, { reply_markup: { remove_keyboard: true } }).catch(() => {});
+    bot.sendMessage(
+      msg.chat.id,
+      `🎯 ታሬ ቢንጎ ዝግጁ ነው!\n👤 ${user.name}\n📱 ${user.phone}\n💵 ባላንስ: ${user.balance.toFixed(2)} Birr`,
       { reply_markup: startMenuKeyboard() }
     ).catch(() => {});
   });
@@ -350,13 +410,14 @@ if (bot) {
   });
 
   bot.on('message', (msg) => {
+    if (msg.contact) return;
     const fromId = String(msg.from.id);
     if (!msg.text || msg.text.startsWith('/')) return;
     if (pendingDepositStep[fromId]) {
       const amount = parseFloat(msg.text.trim());
       if (isNaN(amount) || amount < 5) return bot.sendMessage(msg.chat.id, 'ቢያንስ 5 Birr ያስገቡ።');
       delete pendingDepositStep[fromId];
-      const rec = createDepositRequest(fromId, msg.from.username || msg.from.first_name || 'Player', amount, 'Telegram Deposit');
+      const rec = createDepositRequest(fromId, formatTelegramDisplayName(msg.from, 'Player'), amount, 'Telegram Deposit');
       return bot.sendMessage(msg.chat.id, `⏳ ተልኳል (${amount} Birr) Ref: ${rec.id}`).catch(() => {});
     }
     if (pendingWithdrawStep[fromId]) {
@@ -370,7 +431,7 @@ if (bot) {
       }
       if (st.step === 'phone') {
         delete pendingWithdrawStep[fromId];
-        const res = createWithdrawRequest(fromId, msg.from.username || msg.from.first_name || 'Player', st.amount, msg.text.trim());
+        const res = createWithdrawRequest(fromId, formatTelegramDisplayName(msg.from, 'Player'), st.amount, msg.text.trim());
         return bot.sendMessage(msg.chat.id, res.ok ? `⏳ ወጪ ተልኳል Ref: ${res.withdrawal.id}` : `❌ ${res.error}`).catch(() => {});
       }
     }
@@ -380,9 +441,16 @@ if (bot) {
 const rooms = {};
 const cardLocks = new Set();
 [5, 10, 20, 50, 100].forEach(stake => {
-  rooms[stake] = { stake, roundId: 1, status: 'countdown', countdown: PICK_SECONDS, takenCards: {}, players: {}, calledNumbers: [], totalPot: 0, prizePool: 0, commissionCut: 0, winningCard: null, timer: null, caller: null, resetTimer: null };
+  rooms[stake] = { stake, roundId: 1, status: 'countdown', countdown: PICK_SECONDS, takenCards: {}, players: {}, calledNumbers: [], totalPot: 0, prizePool: 0, commissionCut: 0, winningCard: null, lastWinner: null, timer: null, caller: null, resetTimer: null };
 });
-function roomSnapshot(room) { return { stake: room.stake, roundId: room.roundId, totalCards: TOTAL_CARDS, status: room.status, countdown: room.countdown, takenCards: room.takenCards, players: room.players, calledNumbers: room.calledNumbers, totalPot: room.totalPot, prizePool: room.prizePool, commissionCut: room.commissionCut, winningCard: room.winningCard }; }
+function roomSnapshot(room) {
+  return {
+    stake: room.stake, roundId: room.roundId, totalCards: TOTAL_CARDS, status: room.status,
+    countdown: room.countdown, takenCards: room.takenCards, players: room.players,
+    calledNumbers: room.calledNumbers, totalPot: room.totalPot, prizePool: room.prizePool,
+    commissionCut: room.commissionCut, winningCard: room.winningCard, lastWinner: room.lastWinner
+  };
+}
 function broadcastRoom(stake) { io.to(`room_${stake}`).emit('room_state', roomSnapshot(rooms[stake])); }
 
 function startCountdown(stake) {
@@ -401,8 +469,8 @@ function startAutoGame(stake) {
   const room = rooms[stake];
   if (!Object.keys(room.takenCards).length) {
     const pickNo = 1 + Math.floor(Math.random() * TOTAL_CARDS);
-    room.players['auto_bot'] = { telegramId: 'auto_bot', name: 'Tare Bot', cards: [generateCardByNumber(pickNo)] };
-    room.takenCards[pickNo] = { telegramId: 'auto_bot', name: 'Tare Bot' };
+    room.players['auto_bot'] = { telegramId: 'auto_bot', name: '@TareBingoBot', cards: [generateCardByNumber(pickNo)] };
+    room.takenCards[pickNo] = { telegramId: 'auto_bot', name: '@TareBingoBot' };
   }
   room.status = 'playing'; room.calledNumbers = []; room.winningCard = null;
   db.ledger.commission = Number((db.ledger.commission + room.commissionCut).toFixed(2));
@@ -417,7 +485,11 @@ function startAutoGame(stake) {
     for (const p of Object.values(room.players)) {
       for (const c of p.cards) {
         const hit = checkBingoPattern(c.grid, calledSet);
-        if (hit) { winnerInfo = { telegramId: p.telegramId, name: p.name, cardNum: c.number, grid: c.grid, pattern: hit.pattern, cells: hit.cells }; break; }
+        if (hit) {
+          const winnerName = p.telegramId === 'auto_bot' ? '@TareBingoBot' : ensureUser(p.telegramId, p.name).name;
+          winnerInfo = { telegramId: p.telegramId, name: winnerName, cardNum: c.number, grid: c.grid, pattern: hit.pattern, cells: hit.cells };
+          break;
+        }
       }
       if (winnerInfo) break;
     }
@@ -436,6 +508,8 @@ function finishRound(stake, winnerInfo) {
       io.to(`user_${winnerInfo.telegramId}`).emit('balance_update', u.balance);
     }
     room.winningCard = { ...winnerInfo, prize };
+    room.lastWinner = { name: winnerInfo.name, cardNum: winnerInfo.cardNum, pattern: winnerInfo.pattern, prize, roundId: room.roundId };
+    io.to(`room_${stake}`).emit('winner_announced', { stake, winner: room.lastWinner });
   }
   broadcastRoom(stake);
   if (room.resetTimer) clearTimeout(room.resetTimer);
@@ -449,7 +523,15 @@ function finishRound(stake, winnerInfo) {
 app.get('/health', (req, res) => res.json({ ok: true, webappUrl: WEBAPP_URL, dbFile: DB_FILE }));
 app.get('/api/user/:id', (req, res) => {
   const u = ensureUser(req.params.id);
-  res.json({ ok: true, id: String(req.params.id), name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals });
+  res.json({ ok: true, id: String(req.params.id), name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals });
+});
+app.post('/api/phone', (req, res) => {
+  const { userId, name, phone } = req.body || {};
+  if (!userId || !phone) return res.status(400).json({ ok: false, error: 'Phone required' });
+  const u = ensureUser(userId, name || 'Player', String(phone).trim());
+  writeDbNow();
+  emitUserProfile(userId);
+  res.json({ ok: true, phone: u.phone });
 });
 app.post('/api/deposit', (req, res) => {
   const { userId, name, amount, sms } = req.body || {};
@@ -477,7 +559,6 @@ app.post('/api/deposit/approve', (req, res) => {
   }
   res.json({ ok: true, balance: db.users[dep.userId].balance, deposit: dep });
 });
-
 app.post('/api/deposit/reject', (req, res) => {
   const { depId, adminId } = req.body || {};
   if (String(adminId || '') !== ADMIN_ID) return res.status(403).json({ ok: false, error: 'Admin only' });
@@ -500,9 +581,10 @@ io.on('connection', (socket) => {
     const tgUser = verifyInitData(initData) || devUser;
     if (!tgUser || !tgUser.id) return;
     const id = String(tgUser.id);
-    const u = ensureUser(id, tgUser.username || tgUser.first_name || 'Player');
+    const displayName = formatTelegramDisplayName(tgUser, 'Player');
+    const u = ensureUser(id, displayName);
     saveDb(); socket.data.telegramId = id; socket.join(`user_${id}`);
-    socket.emit('user_data', { id, name: u.name, balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE, withdrawals: u.withdrawals });
+    socket.emit('user_data', { id, name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE });
   });
   socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
   socket.on('select_card', ({ stake, cardNumber }) => {
@@ -547,4 +629,3 @@ const PORT = process.env.PORT || 3000;
   Object.keys(rooms).forEach(stake => startCountdown(Number(stake)));
   server.listen(PORT, '0.0.0.0', () => console.log(`Tare Bingo AUTO Server running on port ${PORT} (DB: ${DB_FILE})`));
 })();
-
