@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="am">
+<html lang="am" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
@@ -7,166 +7,241 @@
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
-    :root {
-      --bg: #0b1020;
-      --surface: #131c33;
-      --surface2: #1a2542;
-      --line: rgba(255,255,255,0.09);
+    :root, [data-theme="dark"] {
+      --bg: #070b18;
+      --bg-glow1: rgba(56,189,248,0.18);
+      --bg-glow2: rgba(34,197,94,0.15);
+      --surface: rgba(19,28,51,0.94);
+      --surface2: rgba(30,42,74,0.95);
+      --line: rgba(148,163,184,0.16);
       --text: #f8fafc;
       --muted: #94a3b8;
       --green: #22c55e;
       --gold: #facc15;
       --blue: #38bdf8;
       --red: #ef4444;
+      --shadow: 0 12px 32px rgba(0,0,0,0.38);
+    }
+    [data-theme="light"] {
+      --bg: #eef4ff;
+      --bg-glow1: rgba(37,99,235,0.14);
+      --bg-glow2: rgba(16,185,129,0.14);
+      --surface: rgba(255,255,255,0.95);
+      --surface2: #e2e8f0;
+      --line: rgba(15,23,42,0.12);
+      --text: #0f172a;
+      --muted: #475569;
+      --green: #16a34a;
+      --gold: #d97706;
+      --blue: #0284c7;
+      --red: #dc2626;
+      --shadow: 0 10px 24px rgba(15,23,42,0.1);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
-      padding: 12px 12px 86px;
+      padding: 12px 12px 88px;
       font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
-      background: var(--bg);
       color: var(--text);
+      background:
+        radial-gradient(circle at 12% 0%, var(--bg-glow1), transparent 44%),
+        radial-gradient(circle at 90% 8%, var(--bg-glow2), transparent 42%),
+        var(--bg);
+      min-height: 100vh;
+      transition: background .25s ease, color .25s ease;
     }
-    .wrap { max-width: 540px; margin: 0 auto; }
+    .wrap { max-width: 560px; margin: 0 auto; }
 
     .header {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-      padding: 10px 12px; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+      padding: 10px 12px; margin-bottom: 10px; box-shadow: var(--shadow);
     }
-    .who { font-size: 13px; font-weight: 800; }
+    .brand-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 900; font-size: 16px; color: #052e16;
+      background: linear-gradient(135deg, #4ade80, #22c55e 55%, #38bdf8);
+      box-shadow: 0 0 16px rgba(34,197,94,0.35);
+    }
+    .who { font-size: 13px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .hdr-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
     .bal {
       background: rgba(34,197,94,0.16); border: 1px solid rgba(34,197,94,0.45);
-      color: #86efac; font-weight: 900; font-size: 13px; padding: 7px 12px; border-radius: 999px;
+      color: var(--green); font-weight: 900; font-size: 12px; padding: 6px 10px; border-radius: 999px;
       white-space: nowrap;
+    }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 11px; border: 1px solid var(--line);
+      background: var(--surface2); color: var(--text); font-size: 15px; cursor: pointer;
+      display: grid; place-items: center;
     }
 
     .caller-card {
-      background: linear-gradient(145deg, #172447, #10182e);
-      border: 1px solid rgba(56,189,248,0.22); border-radius: 18px;
-      padding: 12px; margin-bottom: 10px;
+      position: relative; overflow: hidden;
+      background: linear-gradient(145deg, rgba(23,36,71,0.96), rgba(16,24,46,0.96));
+      border: 1px solid rgba(56,189,248,0.28); border-radius: 20px;
+      padding: 13px; margin-bottom: 10px; box-shadow: var(--shadow); color: #f8fafc;
+    }
+    [data-theme="light"] .caller-card {
+      background: linear-gradient(145deg, #1d4ed8, #0f172a);
+      border-color: rgba(37,99,235,0.35);
+    }
+    .bingo-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 10px; }
+    .b-tag {
+      text-align: center; font-weight: 900; font-size: 12px; padding: 4px 0; border-radius: 8px;
+      background: rgba(255,255,255,0.14); letter-spacing: 1px;
     }
     .caller-top { display: flex; align-items: center; gap: 12px; }
     .ball {
-      width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
-      display: grid; place-items: center; font-weight: 900; font-size: 22px; color: #091122;
-      background: radial-gradient(circle at 32% 28%, #ffffff, #fde047 50%, #f59e0b 100%);
-      box-shadow: 0 0 22px rgba(250,204,21,0.38);
+      width: 68px; height: 68px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 900; font-size: 20px; color: #091122;
+      background: radial-gradient(circle at 30% 28%, #ffffff, #fde047 48%, #f59e0b 100%);
+      box-shadow: 0 0 26px rgba(250,204,21,0.52);
+      transition: transform .2s cubic-bezier(.34,1.56,.64,1);
     }
-    .ball.pop { transform: scale(1.08); transition: transform .18s ease; }
+    .ball.pop { transform: scale(1.14) rotate(-6deg); }
     .call-meta { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
     .chip {
-      background: rgba(11,16,32,0.65); border: 1px solid var(--line);
+      background: rgba(7,11,24,0.55); border: 1px solid rgba(255,255,255,0.14);
       border-radius: 12px; padding: 7px 6px; text-align: center;
     }
-    .chip small { display: block; font-size: 10px; color: var(--muted); }
-    .chip strong { font-size: 13px; }
-    .recent-strip {
-      display: flex; gap: 5px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px;
+    .chip small { display: block; font-size: 10px; color: #cbd5e1; }
+    .chip strong { font-size: 13px; color: #fff; }
+    .timer-bar {
+      height: 6px; border-radius: 999px; background: rgba(255,255,255,0.16);
+      overflow: hidden; margin-top: 10px;
     }
+    .timer-fill {
+      height: 100%; width: 100%; border-radius: 999px;
+      background: linear-gradient(90deg, #22c55e, #facc15, #38bdf8);
+      transition: width .4s linear;
+    }
+    .recent-strip { display: flex; gap: 5px; overflow-x: auto; margin-top: 9px; padding-bottom: 2px; }
     .mini-ball {
       min-width: 30px; height: 30px; border-radius: 999px;
       display: grid; place-items: center; font-size: 11px; font-weight: 800;
-      background: var(--surface2); border: 1px solid var(--line); color: #e2e8f0;
+      background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.18); color: #fff;
     }
-    .mini-ball.first { background: var(--green); color: #052e16; border-color: #86efac; }
+    .mini-ball.first { background: #22c55e; color: #052e16; border-color: #bbf7d0; }
 
     .card {
       background: var(--surface); border: 1px solid var(--line);
-      border-radius: 16px; padding: 12px; margin-bottom: 10px;
+      border-radius: 18px; padding: 13px; margin-bottom: 10px; box-shadow: var(--shadow);
     }
     .stakes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
     .stake-btn {
-      padding: 9px 4px; border-radius: 11px; border: 1px solid var(--line);
-      background: var(--surface2); color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer;
+      padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--surface2); color: var(--text); font-weight: 800; font-size: 12px; cursor: pointer;
     }
-    .stake-btn.active { background: var(--green); color: #052e16; border-color: #86efac; }
+    .stake-btn.active {
+      background: linear-gradient(135deg, #4ade80, #22c55e);
+      color: #052e16; border-color: #86efac; box-shadow: 0 0 14px rgba(34,197,94,0.35);
+    }
 
     .winner-box {
-      display: none; margin-top: 8px; padding: 10px 12px; border-radius: 12px;
-      background: rgba(250,204,21,0.14); border: 1px solid rgba(250,204,21,0.45);
-      color: #fef08a; font-size: 12px; font-weight: 700;
+      display: none; margin-top: 9px; padding: 10px 12px; border-radius: 13px;
+      background: linear-gradient(135deg, rgba(250,204,21,0.22), rgba(34,197,94,0.2));
+      border: 1px solid rgba(250,204,21,0.6); color: #fef08a; font-size: 12px; font-weight: 800;
+      animation: pulseWin 1.2s ease-in-out infinite alternate;
     }
-    .msg { font-size: 12px; color: var(--gold); min-height: 16px; margin-top: 6px; }
+    @keyframes pulseWin { from { transform: scale(1); } to { transform: scale(1.015); } }
+    .msg { font-size: 12px; color: var(--gold); min-height: 16px; margin-top: 7px; font-weight: 700; }
 
     .grid600 {
       display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px;
-      max-height: 220px; overflow-y: auto;
+      max-height: 225px; overflow-y: auto;
     }
     .cbtn {
-      padding: 7px 2px; font-size: 11px; font-weight: 700; border-radius: 7px;
-      border: 1px solid var(--line); background: var(--surface2); color: #e2e8f0; cursor: pointer;
+      padding: 7px 2px; font-size: 11px; font-weight: 700; border-radius: 8px;
+      border: 1px solid var(--line); background: var(--surface2); color: var(--text); cursor: pointer;
     }
     .cbtn.taken { background: rgba(239,68,68,0.22); color: #fca5a5; }
-    .cbtn.mine { background: var(--green); color: #052e16; font-weight: 900; }
+    [data-theme="light"] .cbtn.taken { color: #991b1b; }
+    .cbtn.mine { background: var(--green); color: #fff; font-weight: 900; box-shadow: 0 0 10px rgba(34,197,94,0.4); }
 
-    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 280px; margin: 6px auto; }
+    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 288px; margin: 6px auto; }
     .cell {
-      padding: 10px 0; text-align: center; border-radius: 9px; font-weight: 800; font-size: 13px;
-      background: var(--bg); border: 1px solid var(--line);
+      padding: 10px 0; text-align: center; border-radius: 10px; font-weight: 800; font-size: 13px;
+      background: var(--surface2); border: 1px solid var(--line);
     }
-    .cell.hit { background: var(--green); color: #052e16; border-color: #86efac; }
+    .cell.hit { background: linear-gradient(135deg, #22c55e, #15803d); color: #fff; border-color: #86efac; }
 
     .called75 { display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; }
-    .n75 {
-      padding: 5px 0; text-align: center; font-size: 10px; font-weight: 700; border-radius: 5px;
-      background: var(--surface2); color: var(--muted);
-    }
-    .n75.on { background: var(--blue); color: #061326; }
+    .n75 { padding: 5px 0; text-align: center; font-size: 10px; font-weight: 700; border-radius: 6px; background: var(--surface2); color: var(--muted); }
+    .n75.on { background: var(--blue); color: #fff; }
 
     input {
       width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
-      background: var(--bg); color: #fff; margin-bottom: 8px; font-size: 14px;
+      background: var(--surface2); color: var(--text); margin-bottom: 8px; font-size: 14px;
     }
     .btn {
       width: 100%; padding: 11px; border-radius: 12px; border: 0; font-weight: 800;
-      font-size: 13px; cursor: pointer; background: var(--green); color: #052e16;
+      font-size: 13px; cursor: pointer; background: linear-gradient(135deg, #4ade80, #22c55e); color: #052e16;
     }
     .btn.alt { background: var(--surface2); color: var(--text); border: 1px solid var(--line); margin-top: 6px; }
-    .hist { font-size: 12px; color: #cbd5e1; line-height: 1.65; max-height: 220px; overflow-y: auto; }
+    .hist { font-size: 12px; color: var(--muted); line-height: 1.65; max-height: 220px; overflow-y: auto; }
     .tools-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+
+    .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 90; overflow: hidden; }
+    .piece {
+      position: absolute; top: -14px; width: 9px; height: 14px; border-radius: 2px;
+      animation: fall 2.2s linear forwards;
+    }
+    @keyframes fall { to { transform: translateY(105vh) rotate(540deg); opacity: 0; } }
 
     .tab-page { display: none; }
     .tab-page.active { display: block; }
     .bottom-nav {
       position: fixed; left: 0; right: 0; bottom: 0;
-      background: rgba(11,16,32,0.96); backdrop-filter: blur(10px);
+      background: var(--surface); backdrop-filter: blur(12px);
       border-top: 1px solid var(--line); padding: 6px 8px;
       display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; z-index: 50;
     }
     .nav-btn {
-      background: transparent; border: 0; color: var(--muted); border-radius: 10px;
+      background: transparent; border: 0; color: var(--muted); border-radius: 11px;
       padding: 6px 2px; font-size: 10px; font-weight: 800; cursor: pointer;
     }
-    .nav-btn.active { background: var(--surface2); color: #86efac; }
+    .nav-btn.active { background: var(--surface2); color: var(--green); }
   </style>
 </head>
 <body>
+  <div class="confetti" id="confettiLayer"></div>
   <div class="wrap">
     <div class="header">
-      <div>
-        <div class="who" id="userName">Player</div>
-        <div class="sub">📱 <span id="userPhone">ያልተጋራ</span> • Round #<span id="roundId">1</span></div>
+      <div class="brand-row">
+        <div class="logo">TB</div>
+        <div style="min-width:0;">
+          <div class="who" id="userName">Player</div>
+          <div class="sub">📱 <span id="userPhone">ያልተጋራ</span> • Round #<span id="roundId">1</span></div>
+        </div>
       </div>
-      <div class="bal"><span id="balance">0.00</span> Birr</div>
+      <div class="hdr-right">
+        <div class="bal"><span id="balance">0.00</span> Birr</div>
+        <button class="icon-btn" id="themeBtn" title="Theme" onclick="toggleTheme()">☀️</button>
+        <button class="icon-btn" id="soundBtn" title="Sound" onclick="toggleSound()">🔊</button>
+      </div>
     </div>
 
     <div class="caller-card">
+      <div class="bingo-strip">
+        <div class="b-tag">B</div><div class="b-tag">I</div><div class="b-tag">N</div><div class="b-tag">G</div><div class="b-tag">O</div>
+      </div>
       <div class="caller-top">
         <div class="ball" id="lastCall">-</div>
         <div class="call-meta">
           <div class="chip"><small>ሁኔታ</small><strong id="statusText">countdown</strong></div>
-          <div class="chip"><small>ሰዓት</small><strong><span id="countdown">20</span>s</strong></div>
+          <div class="chip"><small>ሰዓት (+10s)</small><strong><span id="countdown">30</span>s</strong></div>
           <div class="chip"><small>ሽልማት</small><strong id="prizePool">0</strong></div>
         </div>
       </div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
       <div class="recent-strip" id="recentBalls"></div>
       <div class="winner-box" id="winnerBanner"></div>
       <div class="msg" id="gameMsg"></div>
     </div>
 
-    <!-- PLAY TAB -->
     <div class="tab-page active" id="tab-play">
       <div class="card">
         <div class="stakes">
@@ -180,7 +255,7 @@
           <button class="btn alt" onclick="pickRandomCard()">🎲 ዕድል ካርቴላ</button>
           <button class="btn alt" onclick="openBotMenu('start')">🤖 የቦት ሜኑ</button>
         </div>
-        <div class="sub" style="margin-top:8px;">Pot: <strong id="totalPot" style="color:#fff;">0</strong> Birr • የእኔ ካርቴላ: <strong id="myCount" style="color:#86efac;">0</strong></div>
+        <div class="sub" style="margin-top:8px;">Pot: <strong id="totalPot" style="color:var(--text);">0</strong> Birr • የእኔ ካርቴላ: <strong id="myCount" style="color:var(--green);">0</strong></div>
       </div>
 
       <div class="card">
@@ -194,7 +269,6 @@
       </div>
     </div>
 
-    <!-- DEPOSIT TAB -->
     <div class="tab-page" id="tab-deposit">
       <div class="card">
         <div class="who" style="margin-bottom:8px;">💰 ዲፖዚት (ወደ <span id="depPhone">0973703656</span>)</div>
@@ -210,7 +284,6 @@
       </div>
     </div>
 
-    <!-- WITHDRAW TAB -->
     <div class="tab-page" id="tab-withdraw">
       <div class="card">
         <div class="who" style="margin-bottom:8px;">💸 ወጪ ጥያቄ</div>
@@ -227,7 +300,6 @@
       </div>
     </div>
 
-    <!-- NUMBERS TAB -->
     <div class="tab-page" id="tab-numbers">
       <div class="card">
         <div class="who" style="margin-bottom:8px;">🔢 የተጠሩ ቁጥሮች (1-75)</div>
@@ -235,13 +307,12 @@
       </div>
     </div>
 
-    <!-- MORE / RULES TAB -->
     <div class="tab-page" id="tab-more">
       <div class="card">
         <div class="who" style="margin-bottom:6px;">📜 የጨዋታ ደንብ & ፈጣን ሜኑ</div>
         <div class="hist">
           • 5 መስመር (አግድም፣ አቀባዊ፣ ሰያፍ) ወይም 4 ማዕዘን ቢንጎ ያሸንፋል።<br/>
-          • ካርቴላ ሲመረጥ ባላንስ ወዲያው ይቀነሳል፤ ሲያሸንፉ ሽልማት ይገባል።<br/>
+          • በካርቴላ መምረጫ ሰዓት ላይ +10s ቆጠራ ታክሏል።<br/>
           • ዲፖዚት ሲጸድቅ ያለ refresh ባላንስ ይዘምናል።
         </div>
         <button class="btn alt" onclick="openBotMenu('start')">▶️ ቦት /start ሜኑ ክፈት</button>
@@ -258,11 +329,56 @@
   </nav>
 
   <script>
+    const BONUS_PICK_SECONDS = 10;
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#131c33'); tg.setBackgroundColor('#0b1020'); } catch {} }
+    if (tg) { tg.ready(); tg.expand(); }
 
     const socket = io();
-    let currentStake = 5, currentRoom = null, myId = null, myName = 'Player', myPhone = '', lastBallVal = null;
+    let currentStake = 5, currentRoom = null, myId = null, myName = 'Player', myPhone = '';
+    let lastBallVal = null, lastWinnerKey = '', soundEnabled = true, audioCtx = null;
+
+    function applyTheme(t) {
+      document.documentElement.setAttribute('data-theme', t);
+      localStorage.setItem('tare_theme', t);
+      document.getElementById('themeBtn').textContent = t === 'light' ? '🌙' : '☀️';
+      if (tg) { try { tg.setHeaderColor(t === 'light' ? '#eef4ff' : '#131c33'); tg.setBackgroundColor(t === 'light' ? '#eef4ff' : '#070b18'); } catch {} }
+    }
+    function toggleTheme() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(cur === 'dark' ? 'light' : 'dark');
+    }
+    applyTheme(localStorage.getItem('tare_theme') || 'dark');
+
+    function playTone(freq, dur = 0.14) {
+      if (!soundEnabled) return;
+      try {
+        audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.08;
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
+      } catch {}
+    }
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+    }
+
+    function launchConfetti() {
+      const layer = document.getElementById('confettiLayer');
+      const colors = ['#22c55e', '#facc15', '#38bdf8', '#f472b6', '#fb923c'];
+      for (let i = 0; i < 36; i++) {
+        const el = document.createElement('div');
+        el.className = 'piece';
+        el.style.left = (Math.random() * 100) + '%';
+        el.style.background = colors[i % colors.length];
+        el.style.animationDelay = (Math.random() * 0.6) + 's';
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2900);
+      }
+    }
 
     function switchTab(name) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
@@ -270,14 +386,8 @@
     }
 
     function openBotMenu(action) {
-      if (tg && typeof tg.sendData === 'function') {
-        try { tg.sendData(JSON.stringify({ action })); } catch {}
-      }
-      if (tg && typeof tg.close === 'function') {
-        setTimeout(() => { try { tg.close(); } catch {} }, 120);
-      } else {
-        document.getElementById('gameMsg').textContent = 'በቴሌግራም ቦት ላይ /start በመጫን Play / ዲፖዚት / ወጪ ይምረጡ።';
-      }
+      if (tg && typeof tg.sendData === 'function') { try { tg.sendData(JSON.stringify({ action })); } catch {} }
+      if (tg && typeof tg.close === 'function') { setTimeout(() => { try { tg.close(); } catch {} }, 120); }
     }
 
     function formatUserName(u) {
@@ -304,13 +414,19 @@
       document.querySelectorAll('.stake-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.stake) === Number(stake)));
     }
 
+    function updateCountdownUI(status, countdown) {
+      const shown = status === 'countdown' ? Number(countdown || 0) + BONUS_PICK_SECONDS : Number(countdown || 0);
+      document.getElementById('countdown').textContent = shown;
+      const maxSec = status === 'countdown' ? 30 : 20;
+      const pct = Math.max(0, Math.min(100, (shown / maxSec) * 100));
+      document.getElementById('timerFill').style.width = pct + '%';
+    }
+
     function sharePhoneNow() {
       if (tg && typeof tg.requestContact === 'function') {
         tg.requestContact((ok, ev) => {
           const phone = ev && ev.responseUnsafe && ev.responseUnsafe.contact && ev.responseUnsafe.contact.phone_number;
-          if (ok && phone) {
-            fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, phone }) }).catch(() => {});
-          }
+          if (ok && phone) fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, phone }) }).catch(() => {});
         });
       }
     }
@@ -324,10 +440,11 @@
       const last = arr.length ? arr[arr.length - 1] : null;
       const ball = document.getElementById('lastCall');
       ball.textContent = last ? `${ballLetter(last)}-${last}` : '-';
-      if (last !== lastBallVal) {
+      if (last !== null && last !== lastBallVal) {
         lastBallVal = last;
         ball.classList.add('pop');
-        setTimeout(() => ball.classList.remove('pop'), 180);
+        playTone(540 + (last % 12) * 35, 0.12);
+        setTimeout(() => ball.classList.remove('pop'), 200);
       }
       const recent = arr.slice(-10).reverse();
       document.getElementById('recentBalls').innerHTML = recent.map((n, i) => `<div class="mini-ball ${i === 0 ? 'first' : ''}">${n}</div>`).join('');
@@ -341,6 +458,13 @@
       if (!w || !w.name) { el.style.display = 'none'; return; }
       el.style.display = 'block';
       el.innerHTML = `🏆 አሸናፊ (Round #${w.roundId || ''}): <strong>${w.name}</strong> • ካርቴላ #${w.cardNum} • ${Number(w.prize || 0).toFixed(2)} Birr`;
+      const key = `${w.roundId || ''}_${w.name}_${w.cardNum}`;
+      if (key !== lastWinnerKey) {
+        lastWinnerKey = key;
+        playTone(780, 0.18);
+        setTimeout(() => playTone(1040, 0.25), 140);
+        launchConfetti();
+      }
     }
 
     function renderDeposits(list) {
@@ -348,7 +472,6 @@
       if (!Array.isArray(list) || !list.length) { box.textContent = 'ምንም የለም'; return; }
       box.innerHTML = list.map(d => `<div>• ${d.id}: <strong>${d.amount} Birr</strong> — ${d.status} (${d.time || ''})</div>`).join('');
     }
-
     function renderWithdrawals(list) {
       const box = document.getElementById('wdHistory');
       if (!Array.isArray(list) || !list.length) { box.textContent = 'ምንም የለም'; return; }
@@ -378,11 +501,7 @@
       msg.textContent = data.ok ? `⏳ ወጪ ተልኳል (${data.withdrawal.id})` : (data.error || 'ስህተት');
     }
 
-    function joinStake(stake) {
-      currentStake = Number(stake);
-      setActiveStakeButton(currentStake);
-      socket.emit('join_room', currentStake);
-    }
+    function joinStake(stake) { currentStake = Number(stake); setActiveStakeButton(currentStake); socket.emit('join_room', currentStake); }
 
     function pickRandomCard() {
       if (!currentRoom || currentRoom.status !== 'countdown') return;
@@ -390,8 +509,7 @@
       const free = [];
       for (let i = 1; i <= 600; i++) if (!taken[i]) free.push(i);
       if (!free.length) return;
-      const cardNumber = free[Math.floor(Math.random() * free.length)];
-      socket.emit('select_card', { stake: currentStake, cardNumber });
+      socket.emit('select_card', { stake: currentStake, cardNumber: free[Math.floor(Math.random() * free.length)] });
     }
 
     function renderRoom(room) {
@@ -399,7 +517,7 @@
       setActiveStakeButton(room.stake);
       document.getElementById('roundId').textContent = room.roundId;
       document.getElementById('statusText').textContent = room.status;
-      document.getElementById('countdown').textContent = room.countdown;
+      updateCountdownUI(room.status, room.countdown);
       document.getElementById('totalPot').textContent = room.totalPot;
       document.getElementById('prizePool').textContent = room.prizePool;
       renderCaller(room.calledNumbers || []);
@@ -426,10 +544,7 @@
       }).join('') || '<div class="sub">ገና ካርቴላ አልመረጡም።</div>';
     }
 
-    socket.on('connect', () => {
-      socket.emit('auth', { initData: tg ? tg.initData : '', devUser: userObj });
-      joinStake(currentStake);
-    });
+    socket.on('connect', () => { socket.emit('auth', { initData: tg ? tg.initData : '', devUser: userObj }); joinStake(currentStake); });
     socket.on('user_data', (u) => {
       myName = u.name || myName; myPhone = u.phone || '';
       document.getElementById('userName').textContent = `${myName} (${u.id})`;
@@ -437,18 +552,14 @@
       document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
       if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
       if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
-      renderDeposits(u.deposits || []);
-      renderWithdrawals(u.withdrawals || []);
+      renderDeposits(u.deposits || []); renderWithdrawals(u.withdrawals || []);
     });
-    socket.on('balance_update', (bal) => {
-      document.getElementById('balance').textContent = Number(bal || 0).toFixed(2);
-      document.getElementById('gameMsg').textContent = '✅ ባላንስ ተዘምኗል!';
-    });
+    socket.on('balance_update', (bal) => { document.getElementById('balance').textContent = Number(bal || 0).toFixed(2); document.getElementById('gameMsg').textContent = '✅ ባላንስ ተዘምኗል!'; });
     socket.on('deposits_update', renderDeposits);
     socket.on('withdrawals_update', renderWithdrawals);
     socket.on('room_state', renderRoom);
     socket.on('winner_announced', ({ stake, winner }) => { if (stake === currentStake) renderWinner(winner); });
-    socket.on('countdown', ({ stake, countdown }) => { if (stake === currentStake) document.getElementById('countdown').textContent = countdown; });
+    socket.on('countdown', ({ stake, countdown }) => { if (stake === currentStake && currentRoom) updateCountdownUI(currentRoom.status, countdown); });
     socket.on('number_called', ({ stake, calledNumbers, prizePool }) => {
       if (stake !== currentStake || !currentRoom) return;
       currentRoom.calledNumbers = calledNumbers; currentRoom.prizePool = prizePool;
