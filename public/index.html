@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ታሬ ቢንጎ • ካሲኖ • ቨርቹዋል</title>
+  <title>ታሬ ቢንጎ • Live Video Casino & Virtual</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -41,11 +41,13 @@
     .board { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; max-width:270px; margin:6px auto; }
     .cell { padding:9px 0; text-align:center; border-radius:8px; font-weight:800; background:var(--surface2); }
     .cell.hit { background:var(--green); color:#fff; }
+    .video-stage { width:100%; height:195px; border-radius:14px; border:1px solid rgba(56,189,248,0.35); background:#060c1d; display:block; margin-bottom:8px; }
+    .video-hud { display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:800; margin-bottom:8px; color:var(--blue); }
     .mines-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; margin-top:8px; }
     .mcell { padding:14px 0; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:900; cursor:pointer; }
     .mcell.safe { background:var(--green); color:#fff; }
     .mcell.mine { background:var(--red); color:#fff; }
-    .runner-row { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; background:var(--surface2); margin-bottom:6px; }
+    .runner-row { display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border-radius:10px; background:var(--surface2); margin-bottom:6px; cursor:pointer; }
     .runner-row.selected { outline:2px solid var(--gold); }
     input, select { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); margin-bottom:7px; }
     .btn { width:100%; padding:10px; border-radius:10px; border:0; font-weight:800; background:var(--green); color:#052e16; cursor:pointer; }
@@ -102,10 +104,15 @@
       <div class="card"><div id="myCards"></div></div>
     </div>
 
-    <!-- CASINO -->
+    <!-- CASINO (VIDEO AVIATOR / SPIN / DICE / MINES) -->
     <div class="tab-page" id="tab-casino">
       <div class="card">
-        <div class="who" style="margin-bottom:6px;">🎲 Dice & 🚀 Crash & 🎡 Spin</div>
+        <div class="video-hud">
+          <span>🎬 LIVE VIDEO STAGE</span>
+          <span id="casinoHud">🚁 Ready</span>
+        </div>
+        <canvas id="casinoCanvas" class="video-stage" width="540" height="195"></canvas>
+
         <input id="cBet" type="number" min="5" value="10" placeholder="Bet (Birr)" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <input id="diceTarget" type="number" min="10" max="90" value="50" placeholder="Dice < target" />
@@ -113,7 +120,7 @@
         </div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
           <button class="btn" onclick="playCasino('dice')">🎲 Dice</button>
-          <button class="btn" onclick="playCasino('crash')">🚀 Crash</button>
+          <button class="btn" onclick="playCasino('crash')">🚁 Aviator</button>
           <button class="btn" onclick="playCasino('spin')">🎡 Spin</button>
         </div>
         <div class="msg" id="casinoMsg"></div>
@@ -129,13 +136,18 @@
       <div class="card"><div class="hist" id="casinoHist">ምንም የለም</div></div>
     </div>
 
-    <!-- VIRTUAL -->
+    <!-- VIRTUAL DOG RACE VIDEO -->
     <div class="tab-page" id="tab-virtual">
       <div class="card">
-        <div class="who" style="margin-bottom:8px;">🏁 Virtual Race</div>
+        <div class="video-hud">
+          <span>🐕 LIVE DOG RACE VIDEO</span>
+          <span id="virtualHud">Track Ready</span>
+        </div>
+        <canvas id="raceCanvas" class="video-stage" width="540" height="195"></canvas>
+
         <div id="runnersList"></div>
         <input id="vBet" type="number" min="5" value="10" placeholder="Bet (Birr)" />
-        <button class="btn" onclick="runVirtualRace()">🏁 Race አስጀምር</button>
+        <button class="btn" onclick="runVirtualRace()">🏁 ውሾቹን አስሮጥ</button>
         <div class="msg" id="virtualMsg"></div>
       </div>
     </div>
@@ -163,7 +175,7 @@
     <div class="tab-page" id="tab-more">
       <div class="card">
         <div class="who" style="margin-bottom:6px;">ℹ️ ፈጣን መረጃ</div>
-        <div class="hist">• ቢንጎ፣ ካሲኖ (Dice, Crash, Spin, Mines) እና ቨርቹዋል ሩጫ በአንድ ሰርቨር ተዋህደዋል።<br/>• ዲፖዚት ሲጸድቅ ባላንስ ያለ refresh ይጨምራል።</div>
+        <div class="hist">• አቪያተር ሄሊኮፍተር፣ Spin Wheel እና የቨርቹዋል ውሾች ሩጫ በቀጥታ በቪዲዮ አኒሜሽን ይታያሉ።<br/>• ዲፖዚት ሲጸድቅ ባላንስ ያለ refresh ይጨምራል።</div>
         <button class="btn alt" onclick="sharePhoneNow()">📱 ስልክ አጋራ</button>
       </div>
     </div>
@@ -171,8 +183,8 @@
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="bingo" onclick="switchTab('bingo')">🎯 ቢንጎ</button>
-    <button class="nav-btn" data-tab="casino" onclick="switchTab('casino')">🎰 ካሲኖ</button>
-    <button class="nav-btn" data-tab="virtual" onclick="switchTab('virtual')">🏁 ቨርቹዋል</button>
+    <button class="nav-btn" data-tab="casino" onclick="switchTab('casino')">🚁 ካሲኖ</button>
+    <button class="nav-btn" data-tab="virtual" onclick="switchTab('virtual')">🐕 ቨርቹዋል</button>
     <button class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')">💰 Wallet</button>
     <button class="nav-btn" data-tab="more" onclick="switchTab('more')">ℹ️ ተጨማሪ</button>
   </nav>
@@ -184,8 +196,124 @@
     const socket = io();
     let currentStake = 5, currentRoom = null, myId = null, myName = 'Player', myPhone = '', selectedRunner = 0;
 
-    const runners = ['⚡ Bolt', '🔥 Blaze', '🌪️ Storm', '💎 Nova', '🦁 Leo', '🐺 Rex'];
+    const runners = ['🐕 Bolt', '🐕‍🦺 Blaze', '🐩 Storm', '🐕 Nova', '🐕‍🦺 Leo', '🐩 Rex'];
     const odds = { 0: 2.2, 1: 3.1, 2: 3.8, 3: 4.5, 4: 5.2, 5: 6.4 };
+
+    // --- LIVE VIDEO CANVASES ---
+    const cCanvas = document.getElementById('casinoCanvas');
+    const cCtx = cCanvas.getContext('2d');
+    const rCanvas = document.getElementById('raceCanvas');
+    const rCtx = rCanvas.getContext('2d');
+
+    let casinoAnim = { mode: 'idle', t: 0, mult: 1.0, targetMult: 2.0, crashed: false, wheelAngle: 0, wheelTarget: 0, diceVal: 50, win: false };
+    let raceAnim = { running: false, t: 0, progress: [0,0,0,0,0,0], finalTargets: [0.6,0.7,0.8,0.9,1.0,0.65], winnerIdx: 0, win: false, payout: 0 };
+
+    function drawCasinoStage() {
+      const w = cCanvas.width, h = cCanvas.height;
+      casinoAnim.t += 0.04;
+      cCtx.clearRect(0, 0, w, h);
+
+      // Sky & radar grid
+      const grad = cCtx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, casinoAnim.crashed ? '#2a0912' : '#091530');
+      grad.addColorStop(1, '#060a16');
+      cCtx.fillStyle = grad;
+      cCtx.fillRect(0, 0, w, h);
+
+      cCtx.strokeStyle = 'rgba(148,163,184,0.12)';
+      cCtx.lineWidth = 1;
+      for (let x = 0; x < w; x += 45) { cCtx.beginPath(); cCtx.moveTo(x, 0); cCtx.lineTo(x, h); cCtx.stroke(); }
+      for (let y = 0; y < h; y += 39) { cCtx.beginPath(); cCtx.moveTo(0, y); cCtx.lineTo(w, y); cCtx.stroke(); }
+
+      if (casinoAnim.mode === 'spin') {
+        const cx = w / 2, cy = h / 2, rad = 74;
+        casinoAnim.wheelAngle += (casinoAnim.wheelTarget - casinoAnim.wheelAngle) * 0.08;
+        const colors = ['#ef4444','#22c55e','#3b82f6','#f59e0b','#a855f7','#06b6d4','#ec4899','#eab308'];
+        const labels = ['0x','1.2x','0.5x','2x','0x','3x','1.5x','5x'];
+        for (let i = 0; i < 8; i++) {
+          const a0 = casinoAnim.wheelAngle + (i * Math.PI * 2) / 8;
+          const a1 = a0 + (Math.PI * 2) / 8;
+          cCtx.beginPath(); cCtx.moveTo(cx, cy); cCtx.arc(cx, cy, rad, a0, a1); cCtx.closePath();
+          cCtx.fillStyle = colors[i]; cCtx.fill();
+          cCtx.save(); cCtx.translate(cx, cy); cCtx.rotate((a0 + a1) / 2);
+          cCtx.fillStyle = '#fff'; cCtx.font = 'bold 12px sans-serif'; cCtx.fillText(labels[i], rad * 0.52, 4);
+          cCtx.restore();
+        }
+        cCtx.fillStyle = '#facc15'; cCtx.beginPath(); cCtx.moveTo(cx + rad + 10, cy); cCtx.lineTo(cx + rad - 6, cy - 8); cCtx.lineTo(cx + rad - 6, cy + 8); cCtx.closePath(); cCtx.fill();
+      } else if (casinoAnim.mode === 'dice') {
+        cCtx.fillStyle = '#f8fafc'; cCtx.font = '900 44px sans-serif'; cCtx.textAlign = 'center';
+        const shownRoll = casinoAnim.t % 1 < 0.7 && !casinoAnim.win && casinoAnim.diceVal === 0 ? Math.floor(Math.random() * 99) : casinoAnim.diceVal;
+        cCtx.fillText(`🎲 ${shownRoll}`, w / 2, h / 2 + 12);
+        cCtx.textAlign = 'left';
+      } else {
+        // Aviator Helicopter flight curve
+        if (casinoAnim.mode === 'crash' && !casinoAnim.crashed) {
+          casinoAnim.mult = Math.min(casinoAnim.targetMult, casinoAnim.mult + 0.045);
+        }
+        const p = Math.min(1, (casinoAnim.mult - 1) / Math.max(0.5, casinoAnim.targetMult - 1));
+        const hx = 45 + p * (w - 125);
+        const hy = casinoAnim.crashed ? h - 34 : (h - 38) - p * (h - 92) + Math.sin(casinoAnim.t * 5) * 4;
+
+        cCtx.beginPath(); cCtx.moveTo(20, h - 24); cCtx.quadraticCurveTo(hx * 0.65, h - 24, hx, hy);
+        cCtx.strokeStyle = casinoAnim.crashed ? '#ef4444' : '#22c55e'; cCtx.lineWidth = 3.5; cCtx.stroke();
+
+        // Helicopter body + spinning rotor
+        cCtx.save(); cCtx.translate(hx, hy);
+        cCtx.fillStyle = casinoAnim.crashed ? '#f87171' : '#facc15';
+        cCtx.beginPath(); cCtx.ellipse(0, 0, 22, 11, 0, 0, Math.PI * 2); cCtx.fill();
+        cCtx.fillRect(-34, -3, 18, 6);
+        const rotorW = 14 + Math.abs(Math.sin(casinoAnim.t * 16)) * 22;
+        cCtx.strokeStyle = '#fff'; cCtx.lineWidth = 3;
+        cCtx.beginPath(); cCtx.moveTo(-rotorW, -15); cCtx.lineTo(rotorW, -15); cCtx.stroke();
+        cCtx.restore();
+
+        cCtx.fillStyle = casinoAnim.crashed ? '#fca5a5' : '#4ade80';
+        cCtx.font = '900 28px sans-serif';
+        cCtx.fillText(casinoAnim.crashed ? `💥 CRASH ${casinoAnim.targetMult}x` : `🚁 ${casinoAnim.mult.toFixed(2)}x`, 16, 36);
+      }
+      requestAnimationFrame(drawCasinoStage);
+    }
+
+    function drawRaceStage() {
+      const w = rCanvas.width, h = rCanvas.height;
+      raceAnim.t += 0.08;
+      rCtx.clearRect(0, 0, w, h);
+
+      // Track background
+      rCtx.fillStyle = '#0c2419';
+      rCtx.fillRect(0, 0, w, h);
+      const laneH = (h - 20) / 6;
+
+      // Finish line
+      rCtx.fillStyle = '#facc15';
+      rCtx.fillRect(w - 34, 8, 6, h - 16);
+
+      for (let i = 0; i < 6; i++) {
+        const y = 12 + i * laneH;
+        rCtx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
+        rCtx.fillRect(10, y, w - 20, laneH - 3);
+
+        if (raceAnim.running) {
+          const target = raceAnim.finalTargets[i];
+          raceAnim.progress[i] += (target - raceAnim.progress[i]) * 0.045;
+          if (Math.abs(target - raceAnim.progress[i]) < 0.01 && i === raceAnim.winnerIdx) {
+            raceAnim.running = false;
+            document.getElementById('virtualHud').textContent = `🏆 Winner: ${runners[raceAnim.winnerIdx]}`;
+            document.getElementById('virtualMsg').textContent = `🏆 ${runners[raceAnim.winnerIdx]} አሸነፈ! ${raceAnim.win ? 'WIN +' + raceAnim.payout + ' Birr' : 'LOSS'}`;
+          }
+        }
+        const x = 18 + raceAnim.progress[i] * (w - 82);
+        const hop = raceAnim.running ? Math.abs(Math.sin(raceAnim.t * 2 + i)) * 5 : 0;
+        rCtx.font = '20px sans-serif';
+        rCtx.fillText(runners[i].split(' ')[0], x, y + laneH * 0.72 - hop);
+        rCtx.fillStyle = i === selectedRunner ? '#facc15' : '#94a3b8';
+        rCtx.font = 'bold 10px sans-serif';
+        rCtx.fillText(`#${i + 1}`, 14, y + 12);
+      }
+      requestAnimationFrame(drawRaceStage);
+    }
+    drawCasinoStage();
+    drawRaceStage();
 
     function toggleTheme() {
       const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -236,12 +364,35 @@
       const bet = Number(document.getElementById('cBet').value);
       const target = Number(document.getElementById('diceTarget').value);
       const cashoutAt = Number(document.getElementById('crashTarget').value);
+      if (game === 'crash') {
+        casinoAnim = { ...casinoAnim, mode: 'crash', mult: 1.0, targetMult: cashoutAt, crashed: false };
+        document.getElementById('casinoHud').textContent = '🚁 Flying...';
+      } else if (game === 'spin') {
+        casinoAnim = { ...casinoAnim, mode: 'spin', wheelTarget: casinoAnim.wheelAngle + Math.PI * 6 };
+        document.getElementById('casinoHud').textContent = '🎡 Spinning...';
+      } else {
+        casinoAnim = { ...casinoAnim, mode: 'dice', diceVal: 0 };
+        document.getElementById('casinoHud').textContent = '🎲 Rolling...';
+      }
       const r = await fetch('/api/casino/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, game, bet, target, cashoutAt }) });
       const d = await r.json();
       if (!d.ok) { document.getElementById('casinoMsg').textContent = '⚠️ ' + d.error; return; }
-      if (game === 'dice') document.getElementById('casinoMsg').textContent = `${d.win ? '✅ WIN' : '❌ LOSS'} Roll: ${d.roll} | Payout: ${d.payout}`;
-      if (game === 'crash') document.getElementById('casinoMsg').textContent = `${d.win ? '✅ CASHED' : '💥 CRASH'} @${d.crashPoint}x | Payout: ${d.payout}`;
-      if (game === 'spin') document.getElementById('casinoMsg').textContent = `🎡 ${d.slice.label} | Payout: ${d.payout}`;
+      if (game === 'dice') {
+        casinoAnim.diceVal = d.roll; casinoAnim.win = d.win;
+        document.getElementById('casinoHud').textContent = d.win ? `✅ WIN ${d.payout}` : '❌ MISS';
+        document.getElementById('casinoMsg').textContent = `${d.win ? '✅ WIN' : '❌ LOSS'} Roll: ${d.roll} | Payout: ${d.payout}`;
+      }
+      if (game === 'crash') {
+        casinoAnim.targetMult = d.crashPoint;
+        setTimeout(() => { casinoAnim.crashed = !d.win; }, 900);
+        document.getElementById('casinoHud').textContent = d.win ? `✅ ${d.target}x` : `💥 ${d.crashPoint}x`;
+        document.getElementById('casinoMsg').textContent = `${d.win ? '✅ CASHED' : '💥 CRASH'} @${d.crashPoint}x | Payout: ${d.payout}`;
+      }
+      if (game === 'spin') {
+        casinoAnim.wheelTarget = casinoAnim.wheelAngle + Math.PI * 6 - (d.index * Math.PI * 2) / 8;
+        document.getElementById('casinoHud').textContent = `🎡 ${d.slice.label}`;
+        document.getElementById('casinoMsg').textContent = `🎡 ${d.slice.label} | Payout: ${d.payout}`;
+      }
     }
 
     async function minesStart() {
@@ -268,10 +419,17 @@
 
     async function runVirtualRace() {
       const bet = Number(document.getElementById('vBet').value);
+      raceAnim.progress = [0,0,0,0,0,0];
+      raceAnim.running = true;
+      document.getElementById('virtualHud').textContent = '🐕 ውሾቹ እየሮጡ ነው...';
       const r = await fetch('/api/virtual/bet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, runnerIndex: selectedRunner, bet }) });
       const d = await r.json();
-      if (!d.ok) { document.getElementById('virtualMsg').textContent = '⚠️ ' + d.error; return; }
-      document.getElementById('virtualMsg').textContent = `🏆 Winner: ${d.result.winnerName} | ${d.win ? 'WIN ' + d.payout + ' Birr' : 'LOSS'}`;
+      if (!d.ok) { raceAnim.running = false; document.getElementById('virtualMsg').textContent = '⚠️ ' + d.error; return; }
+      const maxS = Math.max(...d.result.scores);
+      raceAnim.finalTargets = d.result.scores.map(s => Math.min(1, (s / maxS) * (s === maxS ? 1 : 0.88)));
+      raceAnim.winnerIdx = d.result.winnerIndex;
+      raceAnim.win = d.win;
+      raceAnim.payout = d.payout;
     }
 
     function sharePhoneNow() {
