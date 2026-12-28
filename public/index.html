@@ -2,105 +2,283 @@
 <html lang="am">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ታሬ ቢንጎ - Mini App</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ታሬ ቢንጎ</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; background:#0f172a; color:#f8fafc; margin:0; padding:14px; }
-    .card { background:#1e293b; border-radius:12px; padding:14px; margin-bottom:12px; }
-    .row { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; }
-    button { background:#22c55e; color:#052e16; border:none; border-radius:8px; padding:9px 14px; font-weight:700; cursor:pointer; }
-    button.secondary { background:#334155; color:#f8fafc; }
-    input { width:100%; box-sizing:border-box; padding:9px; border-radius:8px; border:1px solid #475569; background:#0f172a; color:#fff; margin-bottom:8px; }
-    .stakes button { margin-right:6px; margin-top:6px; }
-    .grid600 { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; max-height:220px; overflow:auto; }
-    .cbtn { padding:6px 2px; font-size:11px; background:#334155; color:#fff; border-radius:6px; }
-    .cbtn.taken { background:#7f1d1d; opacity:.65; }
-    .cbtn.mine { background:#16a34a; color:#fff; }
-    .board { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; max-width:280px; margin:8px auto; }
-    .cell { background:#0f172a; border:1px solid #334155; border-radius:6px; padding:10px 0; text-align:center; font-weight:700; }
-    .cell.hit { background:#16a34a; color:#fff; }
-    .msg { color:#fde047; font-size:13px; min-height:18px; }
-    .winner-banner { background:#14532d; border:1px solid #22c55e; color:#dcfce7; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:13px; }
-    .hist { font-size:12px; color:#cbd5e1; max-height:140px; overflow:auto; }
+    :root {
+      --bg: #0b1020;
+      --surface: #131c33;
+      --surface2: #1a2542;
+      --line: rgba(255,255,255,0.09);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --gold: #facc15;
+      --blue: #38bdf8;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 12px 12px 86px;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .wrap { max-width: 540px; margin: 0 auto; }
+
+    .header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+      padding: 10px 12px; margin-bottom: 10px;
+    }
+    .who { font-size: 13px; font-weight: 800; }
+    .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .bal {
+      background: rgba(34,197,94,0.16); border: 1px solid rgba(34,197,94,0.45);
+      color: #86efac; font-weight: 900; font-size: 13px; padding: 7px 12px; border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .caller-card {
+      background: linear-gradient(145deg, #172447, #10182e);
+      border: 1px solid rgba(56,189,248,0.22); border-radius: 18px;
+      padding: 12px; margin-bottom: 10px;
+    }
+    .caller-top { display: flex; align-items: center; gap: 12px; }
+    .ball {
+      width: 64px; height: 64px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 900; font-size: 22px; color: #091122;
+      background: radial-gradient(circle at 32% 28%, #ffffff, #fde047 50%, #f59e0b 100%);
+      box-shadow: 0 0 22px rgba(250,204,21,0.38);
+    }
+    .ball.pop { transform: scale(1.08); transition: transform .18s ease; }
+    .call-meta { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+    .chip {
+      background: rgba(11,16,32,0.65); border: 1px solid var(--line);
+      border-radius: 12px; padding: 7px 6px; text-align: center;
+    }
+    .chip small { display: block; font-size: 10px; color: var(--muted); }
+    .chip strong { font-size: 13px; }
+    .recent-strip {
+      display: flex; gap: 5px; overflow-x: auto; margin-top: 10px; padding-bottom: 2px;
+    }
+    .mini-ball {
+      min-width: 30px; height: 30px; border-radius: 999px;
+      display: grid; place-items: center; font-size: 11px; font-weight: 800;
+      background: var(--surface2); border: 1px solid var(--line); color: #e2e8f0;
+    }
+    .mini-ball.first { background: var(--green); color: #052e16; border-color: #86efac; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--line);
+      border-radius: 16px; padding: 12px; margin-bottom: 10px;
+    }
+    .stakes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+    .stake-btn {
+      padding: 9px 4px; border-radius: 11px; border: 1px solid var(--line);
+      background: var(--surface2); color: #e2e8f0; font-weight: 800; font-size: 12px; cursor: pointer;
+    }
+    .stake-btn.active { background: var(--green); color: #052e16; border-color: #86efac; }
+
+    .winner-box {
+      display: none; margin-top: 8px; padding: 10px 12px; border-radius: 12px;
+      background: rgba(250,204,21,0.14); border: 1px solid rgba(250,204,21,0.45);
+      color: #fef08a; font-size: 12px; font-weight: 700;
+    }
+    .msg { font-size: 12px; color: var(--gold); min-height: 16px; margin-top: 6px; }
+
+    .grid600 {
+      display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px;
+      max-height: 220px; overflow-y: auto;
+    }
+    .cbtn {
+      padding: 7px 2px; font-size: 11px; font-weight: 700; border-radius: 7px;
+      border: 1px solid var(--line); background: var(--surface2); color: #e2e8f0; cursor: pointer;
+    }
+    .cbtn.taken { background: rgba(239,68,68,0.22); color: #fca5a5; }
+    .cbtn.mine { background: var(--green); color: #052e16; font-weight: 900; }
+
+    .board { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; max-width: 280px; margin: 6px auto; }
+    .cell {
+      padding: 10px 0; text-align: center; border-radius: 9px; font-weight: 800; font-size: 13px;
+      background: var(--bg); border: 1px solid var(--line);
+    }
+    .cell.hit { background: var(--green); color: #052e16; border-color: #86efac; }
+
+    .called75 { display: grid; grid-template-columns: repeat(15, 1fr); gap: 3px; }
+    .n75 {
+      padding: 5px 0; text-align: center; font-size: 10px; font-weight: 700; border-radius: 5px;
+      background: var(--surface2); color: var(--muted);
+    }
+    .n75.on { background: var(--blue); color: #061326; }
+
+    input {
+      width: 100%; padding: 11px 12px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--bg); color: #fff; margin-bottom: 8px; font-size: 14px;
+    }
+    .btn {
+      width: 100%; padding: 11px; border-radius: 12px; border: 0; font-weight: 800;
+      font-size: 13px; cursor: pointer; background: var(--green); color: #052e16;
+    }
+    .btn.alt { background: var(--surface2); color: var(--text); border: 1px solid var(--line); margin-top: 6px; }
+    .hist { font-size: 12px; color: #cbd5e1; line-height: 1.65; max-height: 220px; overflow-y: auto; }
+    .tools-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(11,16,32,0.96); backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line); padding: 6px 8px;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; z-index: 50;
+    }
+    .nav-btn {
+      background: transparent; border: 0; color: var(--muted); border-radius: 10px;
+      padding: 6px 2px; font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .nav-btn.active { background: var(--surface2); color: #86efac; }
   </style>
 </head>
 <body>
-  <div class="card row">
-    <div>
-      <div id="userName" style="font-weight:700;">Player</div>
-      <div style="font-size:12px;color:#94a3b8;">
-        📱 <span id="userPhone">ያልተጋራ</span> | ባላንስ: <strong id="balance">0.00</strong> Birr
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="who" id="userName">Player</div>
+        <div class="sub">📱 <span id="userPhone">ያልተጋራ</span> • Round #<span id="roundId">1</span></div>
+      </div>
+      <div class="bal"><span id="balance">0.00</span> Birr</div>
+    </div>
+
+    <div class="caller-card">
+      <div class="caller-top">
+        <div class="ball" id="lastCall">-</div>
+        <div class="call-meta">
+          <div class="chip"><small>ሁኔታ</small><strong id="statusText">countdown</strong></div>
+          <div class="chip"><small>ሰዓት</small><strong><span id="countdown">20</span>s</strong></div>
+          <div class="chip"><small>ሽልማት</small><strong id="prizePool">0</strong></div>
+        </div>
+      </div>
+      <div class="recent-strip" id="recentBalls"></div>
+      <div class="winner-box" id="winnerBanner"></div>
+      <div class="msg" id="gameMsg"></div>
+    </div>
+
+    <!-- PLAY TAB -->
+    <div class="tab-page active" id="tab-play">
+      <div class="card">
+        <div class="stakes">
+          <button class="stake-btn active" data-stake="5" onclick="joinStake(5)">5</button>
+          <button class="stake-btn" data-stake="10" onclick="joinStake(10)">10</button>
+          <button class="stake-btn" data-stake="20" onclick="joinStake(20)">20</button>
+          <button class="stake-btn" data-stake="50" onclick="joinStake(50)">50</button>
+          <button class="stake-btn" data-stake="100" onclick="joinStake(100)">100</button>
+        </div>
+        <div class="tools-row">
+          <button class="btn alt" onclick="pickRandomCard()">🎲 ዕድል ካርቴላ</button>
+          <button class="btn alt" onclick="openBotMenu('start')">🤖 የቦት ሜኑ</button>
+        </div>
+        <div class="sub" style="margin-top:8px;">Pot: <strong id="totalPot" style="color:#fff;">0</strong> Birr • የእኔ ካርቴላ: <strong id="myCount" style="color:#86efac;">0</strong></div>
+      </div>
+
+      <div class="card">
+        <div class="sub" style="margin-bottom:6px;">ካርቴላ ምረጥ (1-600) — አረንጓዴ = የእኔ</div>
+        <div class="grid600" id="grid600"></div>
+      </div>
+
+      <div class="card">
+        <div class="sub" style="margin-bottom:6px;">የእኔ ካርቴላዎች</div>
+        <div id="myCards"></div>
       </div>
     </div>
-    <div class="row">
-      <button class="secondary" onclick="sharePhoneNow()">📱 Phone</button>
-      <button class="secondary" onclick="toggleDep()">💰 ዲፖዚት</button>
-      <button class="secondary" onclick="toggleWd()">💸 ወጪ</button>
-    </div>
-  </div>
 
-  <div class="card" id="depBox" style="display:none;">
-    <h3>ዲፖዚት (ወደ <span id="depPhone">0973703656</span>)</h3>
-    <input id="depAmount" type="number" min="5" placeholder="መጠን (Birr)" />
-    <input id="depSms" type="text" placeholder="SMS / Transaction Ref (አማራጭ)" />
-    <button onclick="submitDeposit()">ዲፖዚት ላክ</button>
-    <div class="msg" id="depMsg"></div>
-  </div>
-
-  <div class="card" id="wdBox" style="display:none;">
-    <h3>ወጪ ጥያቄ</h3>
-    <input id="wdAmount" type="number" min="10" placeholder="መጠን (min 10 Birr)" />
-    <input id="wdPhone" type="text" placeholder="09XXXXXXXX" />
-    <button onclick="submitWithdraw()">ወጪ ጠይቅ</button>
-    <div class="msg" id="wdMsg"></div>
-  </div>
-
-  <div class="card">
-    <div class="row">
-      <div class="stakes">
-        Stake:
-        <button onclick="joinStake(5)">5</button>
-        <button onclick="joinStake(10)">10</button>
-        <button onclick="joinStake(20)">20</button>
-        <button onclick="joinStake(50)">50</button>
-        <button onclick="joinStake(100)">100</button>
+    <!-- DEPOSIT TAB -->
+    <div class="tab-page" id="tab-deposit">
+      <div class="card">
+        <div class="who" style="margin-bottom:8px;">💰 ዲፖዚት (ወደ <span id="depPhone">0973703656</span>)</div>
+        <input id="depAmount" type="number" min="5" placeholder="መጠን (Birr)" />
+        <input id="depSms" type="text" placeholder="SMS / Transaction Ref (አማራጭ)" />
+        <button class="btn" onclick="submitDeposit()">ዲፖዚት ላክ</button>
+        <button class="btn alt" onclick="openBotMenu('dep')">🤖 በቦት ሜኑ ዲፖዚት</button>
+        <div class="msg" id="depMsg"></div>
       </div>
-      <div>Round #<span id="roundId">1</span> | <span id="statusText">countdown</span> (<span id="countdown">20</span>s)</div>
+      <div class="card">
+        <div class="sub" style="margin-bottom:6px;">የዲፖዚት ታሪክ</div>
+        <div class="hist" id="depHistory">ምንም የለም</div>
+      </div>
     </div>
-    <div style="margin-top:8px;font-size:13px;">
-      Pot: <strong id="totalPot">0</strong> | Prize: <strong id="prizePool">0</strong> | Last Call: <strong id="lastCall">-</strong>
+
+    <!-- WITHDRAW TAB -->
+    <div class="tab-page" id="tab-withdraw">
+      <div class="card">
+        <div class="who" style="margin-bottom:8px;">💸 ወጪ ጥያቄ</div>
+        <input id="wdAmount" type="number" min="10" placeholder="መጠን (min 10 Birr)" />
+        <input id="wdPhone" type="text" placeholder="09XXXXXXXX" />
+        <button class="btn" onclick="submitWithdraw()">ወጪ ጠይቅ</button>
+        <button class="btn alt" onclick="openBotMenu('wd')">🤖 በቦት ሜኑ ወጪ</button>
+        <button class="btn alt" onclick="sharePhoneNow()">📱 ስልክ አጋራ</button>
+        <div class="msg" id="wdMsg"></div>
+      </div>
+      <div class="card">
+        <div class="sub" style="margin-bottom:6px;">የወጪ ታሪክ</div>
+        <div class="hist" id="wdHistory">ምንም የለም</div>
+      </div>
     </div>
-    <div class="winner-banner" id="winnerBanner" style="display:none;"></div>
-    <div class="msg" id="gameMsg"></div>
+
+    <!-- NUMBERS TAB -->
+    <div class="tab-page" id="tab-numbers">
+      <div class="card">
+        <div class="who" style="margin-bottom:8px;">🔢 የተጠሩ ቁጥሮች (1-75)</div>
+        <div class="called75" id="board75"></div>
+      </div>
+    </div>
+
+    <!-- MORE / RULES TAB -->
+    <div class="tab-page" id="tab-more">
+      <div class="card">
+        <div class="who" style="margin-bottom:6px;">📜 የጨዋታ ደንብ & ፈጣን ሜኑ</div>
+        <div class="hist">
+          • 5 መስመር (አግድም፣ አቀባዊ፣ ሰያፍ) ወይም 4 ማዕዘን ቢንጎ ያሸንፋል።<br/>
+          • ካርቴላ ሲመረጥ ባላንስ ወዲያው ይቀነሳል፤ ሲያሸንፉ ሽልማት ይገባል።<br/>
+          • ዲፖዚት ሲጸድቅ ያለ refresh ባላንስ ይዘምናል።
+        </div>
+        <button class="btn alt" onclick="openBotMenu('start')">▶️ ቦት /start ሜኑ ክፈት</button>
+      </div>
+    </div>
   </div>
 
-  <div class="card">
-    <div style="margin-bottom:6px;font-size:13px;">ካርቴላ ምረጥ (1-600)</div>
-    <div class="grid600" id="grid600"></div>
-  </div>
-
-  <div class="card">
-    <div style="font-size:13px;margin-bottom:6px;">የእኔ ካርቴላዎች</div>
-    <div id="myCards"></div>
-  </div>
-
-  <div class="card">
-    <div style="font-size:13px;margin-bottom:6px;">የዲፖዚት ታሪክ</div>
-    <div class="hist" id="depHistory">ምንም የለም</div>
-  </div>
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="play" onclick="switchTab('play')">▶️ Play</button>
+    <button class="nav-btn" data-tab="deposit" onclick="switchTab('deposit')">💰 ዲፖዚት</button>
+    <button class="nav-btn" data-tab="withdraw" onclick="switchTab('withdraw')">💸 ወጪ</button>
+    <button class="nav-btn" data-tab="numbers" onclick="switchTab('numbers')">🔢 ቁጥሮች</button>
+    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">ℹ️ ደንብ</button>
+  </nav>
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) { tg.ready(); tg.expand(); }
+    if (tg) { tg.ready(); tg.expand(); try { tg.setHeaderColor('#131c33'); tg.setBackgroundColor('#0b1020'); } catch {} }
 
     const socket = io();
-    let currentStake = 5;
-    let currentRoom = null;
-    let myId = null;
-    let myName = 'Player';
-    let myPhone = '';
+    let currentStake = 5, currentRoom = null, myId = null, myName = 'Player', myPhone = '', lastBallVal = null;
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + name));
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    }
+
+    function openBotMenu(action) {
+      if (tg && typeof tg.sendData === 'function') {
+        try { tg.sendData(JSON.stringify({ action })); } catch {}
+      }
+      if (tg && typeof tg.close === 'function') {
+        setTimeout(() => { try { tg.close(); } catch {} }, 120);
+      } else {
+        document.getElementById('gameMsg').textContent = 'በቴሌግራም ቦት ላይ /start በመጫን Play / ዲፖዚት / ወጪ ይምረጡ።';
+      }
+    }
 
     function formatUserName(u) {
       if (!u) return 'Player';
@@ -110,58 +288,59 @@
 
     function getUser() {
       const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-      if (u && u.id) {
-        localStorage.setItem('tare_tg_user', JSON.stringify(u));
-        return u;
-      }
+      if (u && u.id) { localStorage.setItem('tare_tg_user', JSON.stringify(u)); return u; }
       const saved = localStorage.getItem('tare_tg_user');
       if (saved) return JSON.parse(saved);
-      const dev = { id: 'dev_' + (localStorage.getItem('tare_dev_id') || (() => {
-        const id = String(Math.floor(100000 + Math.random() * 899999));
-        localStorage.setItem('tare_dev_id', id);
-        return id;
-      })()), first_name: 'Player' };
-      return dev;
+      const devId = localStorage.getItem('tare_dev_id') || String(Math.floor(100000 + Math.random() * 899999));
+      localStorage.setItem('tare_dev_id', devId);
+      return { id: 'dev_' + devId, first_name: 'Player' };
     }
 
     const userObj = getUser();
     myId = String(userObj.id);
     myName = formatUserName(userObj);
 
+    function setActiveStakeButton(stake) {
+      document.querySelectorAll('.stake-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.stake) === Number(stake)));
+    }
+
     function sharePhoneNow() {
       if (tg && typeof tg.requestContact === 'function') {
         tg.requestContact((ok, ev) => {
           const phone = ev && ev.responseUnsafe && ev.responseUnsafe.contact && ev.responseUnsafe.contact.phone_number;
           if (ok && phone) {
-            fetch('/api/phone', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ userId: myId, name: myName, phone })
-            }).catch(() => {});
+            fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, phone }) }).catch(() => {});
           }
         });
-      } else {
-        document.getElementById('gameMsg').textContent = 'ስልክዎን ለማጋራት በቴሌግራም ቦት ላይ /start ብለው "Share Your Phone Number" ይጫኑ።';
       }
+    }
+
+    function ballLetter(n) {
+      if (n <= 15) return 'B'; if (n <= 30) return 'I'; if (n <= 45) return 'N'; if (n <= 60) return 'G'; return 'O';
+    }
+
+    function renderCaller(called) {
+      const arr = Array.isArray(called) ? called : [];
+      const last = arr.length ? arr[arr.length - 1] : null;
+      const ball = document.getElementById('lastCall');
+      ball.textContent = last ? `${ballLetter(last)}-${last}` : '-';
+      if (last !== lastBallVal) {
+        lastBallVal = last;
+        ball.classList.add('pop');
+        setTimeout(() => ball.classList.remove('pop'), 180);
+      }
+      const recent = arr.slice(-10).reverse();
+      document.getElementById('recentBalls').innerHTML = recent.map((n, i) => `<div class="mini-ball ${i === 0 ? 'first' : ''}">${n}</div>`).join('');
+      const set = new Set(arr);
+      document.getElementById('board75').innerHTML = Array.from({ length: 75 }, (_, i) => i + 1)
+        .map(n => `<div class="n75 ${set.has(n) ? 'on' : ''}">${n}</div>`).join('');
     }
 
     function renderWinner(w) {
       const el = document.getElementById('winnerBanner');
       if (!w || !w.name) { el.style.display = 'none'; return; }
       el.style.display = 'block';
-      el.innerHTML = `🏆 አሸናፊ (Round #${w.roundId || ''}): <strong>${w.name}</strong> — ካርቴላ #${w.cardNum} (${w.pattern}) | ሽልማት: <strong>${Number(w.prize || 0).toFixed(2)} Birr</strong>`;
-    }
-
-    function toggleDep() {
-      const el = document.getElementById('depBox');
-      el.style.display = el.style.display === 'none' ? 'block' : 'none';
-      document.getElementById('wdBox').style.display = 'none';
-    }
-    function toggleWd() {
-      const el = document.getElementById('wdBox');
-      el.style.display = el.style.display === 'none' ? 'block' : 'none';
-      document.getElementById('depBox').style.display = 'none';
-      if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
+      el.innerHTML = `🏆 አሸናፊ (Round #${w.roundId || ''}): <strong>${w.name}</strong> • ካርቴላ #${w.cardNum} • ${Number(w.prize || 0).toFixed(2)} Birr`;
     }
 
     function renderDeposits(list) {
@@ -170,19 +349,21 @@
       box.innerHTML = list.map(d => `<div>• ${d.id}: <strong>${d.amount} Birr</strong> — ${d.status} (${d.time || ''})</div>`).join('');
     }
 
+    function renderWithdrawals(list) {
+      const box = document.getElementById('wdHistory');
+      if (!Array.isArray(list) || !list.length) { box.textContent = 'ምንም የለም'; return; }
+      box.innerHTML = list.map(w => `<div>• ${w.id}: <strong>${w.amount} Birr</strong> — ${w.status} (${w.phone || ''})</div>`).join('');
+    }
+
     async function submitDeposit() {
       const amount = Number(document.getElementById('depAmount').value);
       const sms = document.getElementById('depSms').value.trim();
       const msg = document.getElementById('depMsg');
       msg.textContent = 'በመላክ ላይ...';
-      const r = await fetch('/api/deposit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: myId, name: myName, amount, sms })
-      });
+      const r = await fetch('/api/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, sms }) });
       const data = await r.json();
       if (!data.ok) { msg.textContent = data.error || 'ስህተት'; return; }
-      msg.textContent = `⏳ ተልኳል (${data.deposit.id}) — አድሚን ሲያጸድቅ ባላንስ ወዲያው ይጨምራል።`;
+      msg.textContent = `⏳ ተልኳል (${data.deposit.id}) — ሲጸድቅ ባላንስ ወዲያው ይጨምራል።`;
       document.getElementById('depAmount').value = '';
       document.getElementById('depSms').value = '';
     }
@@ -192,29 +373,36 @@
       const phone = document.getElementById('wdPhone').value.trim() || myPhone;
       const msg = document.getElementById('wdMsg');
       msg.textContent = 'በመላክ ላይ...';
-      const r = await fetch('/api/withdraw', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: myId, name: myName, amount, phone })
-      });
+      const r = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, phone }) });
       const data = await r.json();
       msg.textContent = data.ok ? `⏳ ወጪ ተልኳል (${data.withdrawal.id})` : (data.error || 'ስህተት');
     }
 
     function joinStake(stake) {
       currentStake = Number(stake);
+      setActiveStakeButton(currentStake);
       socket.emit('join_room', currentStake);
+    }
+
+    function pickRandomCard() {
+      if (!currentRoom || currentRoom.status !== 'countdown') return;
+      const taken = currentRoom.takenCards || {};
+      const free = [];
+      for (let i = 1; i <= 600; i++) if (!taken[i]) free.push(i);
+      if (!free.length) return;
+      const cardNumber = free[Math.floor(Math.random() * free.length)];
+      socket.emit('select_card', { stake: currentStake, cardNumber });
     }
 
     function renderRoom(room) {
       currentRoom = room;
+      setActiveStakeButton(room.stake);
       document.getElementById('roundId').textContent = room.roundId;
       document.getElementById('statusText').textContent = room.status;
       document.getElementById('countdown').textContent = room.countdown;
       document.getElementById('totalPot').textContent = room.totalPot;
       document.getElementById('prizePool').textContent = room.prizePool;
-      const last = room.calledNumbers && room.calledNumbers.length ? room.calledNumbers[room.calledNumbers.length - 1] : '-';
-      document.getElementById('lastCall').textContent = last;
+      renderCaller(room.calledNumbers || []);
       renderWinner(room.winningCard || room.lastWinner);
 
       const grid = document.getElementById('grid600');
@@ -224,25 +412,18 @@
         b.className = 'cbtn';
         b.textContent = i;
         const taken = room.takenCards && room.takenCards[i];
-        if (taken) {
-          b.classList.add(String(taken.telegramId) === myId ? 'mine' : 'taken');
-          b.disabled = true;
-        } else {
-          b.onclick = () => socket.emit('select_card', { stake: currentStake, cardNumber: i });
-        }
+        if (taken) { b.classList.add(String(taken.telegramId) === myId ? 'mine' : 'taken'); b.disabled = true; }
+        else b.onclick = () => socket.emit('select_card', { stake: currentStake, cardNumber: i });
         grid.appendChild(b);
       }
 
       const calledSet = new Set(room.calledNumbers || []);
       const mine = room.players && room.players[myId] ? room.players[myId].cards : [];
-      const myBox = document.getElementById('myCards');
-      myBox.innerHTML = mine.map(c => {
-        const cells = c.grid.flat().map(v => {
-          const hit = v === 'FREE' || calledSet.has(v);
-          return `<div class="cell ${hit ? 'hit' : ''}">${v}</div>`;
-        }).join('');
-        return `<div style="margin-bottom:10px;"><div style="font-size:12px;">ካርቴላ #${c.number}</div><div class="board">${cells}</div></div>`;
-      }).join('') || '<div style="font-size:12px;color:#94a3b8;">ገና ካርቴላ አልመረጡም።</div>';
+      document.getElementById('myCount').textContent = mine.length;
+      document.getElementById('myCards').innerHTML = mine.map(c => {
+        const cells = c.grid.flat().map(v => `<div class="cell ${(v === 'FREE' || calledSet.has(v)) ? 'hit' : ''}">${v}</div>`).join('');
+        return `<div style="margin-bottom:10px;"><div class="sub">ካርቴላ #${c.number}</div><div class="board">${cells}</div></div>`;
+      }).join('') || '<div class="sub">ገና ካርቴላ አልመረጡም።</div>';
     }
 
     socket.on('connect', () => {
@@ -250,37 +431,30 @@
       joinStake(currentStake);
     });
     socket.on('user_data', (u) => {
-      myName = u.name || myName;
-      myPhone = u.phone || '';
+      myName = u.name || myName; myPhone = u.phone || '';
       document.getElementById('userName').textContent = `${myName} (${u.id})`;
       document.getElementById('userPhone').textContent = myPhone || 'ያልተጋራ';
       document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
       if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
       if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
       renderDeposits(u.deposits || []);
+      renderWithdrawals(u.withdrawals || []);
     });
     socket.on('balance_update', (bal) => {
       document.getElementById('balance').textContent = Number(bal || 0).toFixed(2);
       document.getElementById('gameMsg').textContent = '✅ ባላንስ ተዘምኗል!';
     });
-    socket.on('deposits_update', (list) => { renderDeposits(list); });
+    socket.on('deposits_update', renderDeposits);
+    socket.on('withdrawals_update', renderWithdrawals);
     socket.on('room_state', renderRoom);
-    socket.on('winner_announced', ({ stake, winner }) => {
-      if (stake === currentStake) renderWinner(winner);
-    });
-    socket.on('countdown', ({ stake, countdown }) => {
-      if (stake === currentStake) document.getElementById('countdown').textContent = countdown;
-    });
-    socket.on('number_called', ({ stake, number, calledNumbers, prizePool }) => {
+    socket.on('winner_announced', ({ stake, winner }) => { if (stake === currentStake) renderWinner(winner); });
+    socket.on('countdown', ({ stake, countdown }) => { if (stake === currentStake) document.getElementById('countdown').textContent = countdown; });
+    socket.on('number_called', ({ stake, calledNumbers, prizePool }) => {
       if (stake !== currentStake || !currentRoom) return;
-      currentRoom.calledNumbers = calledNumbers;
-      currentRoom.prizePool = prizePool;
+      currentRoom.calledNumbers = calledNumbers; currentRoom.prizePool = prizePool;
       renderRoom(currentRoom);
-      document.getElementById('lastCall').textContent = number;
     });
-    socket.on('error_msg', (m) => {
-      document.getElementById('gameMsg').textContent = '⚠️ ' + m;
-    });
+    socket.on('error_msg', (m) => { document.getElementById('gameMsg').textContent = '⚠️ ' + m; });
   </script>
 </body>
 </html>
