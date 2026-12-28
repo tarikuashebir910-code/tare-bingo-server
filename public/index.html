@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ታሬ ቢንጎ • Aviator • 4P Dice</title>
+  <title>ታሬ ቢንጎ • Aviator • ኳስ ቤቲንግ</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -20,67 +20,48 @@
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     body { margin:0; padding:8px 8px 82px; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); }
     .wrap { max-width:560px; margin:0 auto; }
-
-    .header {
-      display:flex; align-items:center; justify-content:space-between; gap:8px;
-      background:var(--surface); border:1px solid var(--line); border-radius:14px;
-      padding:8px 12px; margin-bottom:8px;
-    }
-    .brand-aviator { font-weight:900; font-style:italic; font-size:18px; color:#ff1e42; letter-spacing:-0.5px; }
+    .header { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:8px 12px; margin-bottom:8px; }
+    .brand-aviator { font-weight:900; font-style:italic; font-size:18px; color:#ff1e42; }
     .sub { font-size:11px; color:var(--muted); }
     .bal { color:#2fd154; font-weight:900; font-size:13px; white-space:nowrap; }
     .icon-btn { width:30px; height:30px; border-radius:9px; border:1px solid var(--line); background:var(--surface2); color:var(--text); cursor:pointer; }
-
     .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:10px; margin-bottom:8px; }
 
-    /* AVIATOR HISTORY PILLS */
     .hist-pills { display:flex; gap:5px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
-    .hist-pills::-webkit-scrollbar { display:none; }
     .hpill { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; background:#1c212e; color:#60a5fa; white-space:nowrap; }
-    .hpill.mid { color:#c084fc; }
-    .hpill.high { color:#f472b6; }
-
-    /* AVIATOR HD STAGE */
-    .aviator-stage { position:relative; width:100%; height:225px; border-radius:16px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#050408; margin-bottom:8px; }
+    .hpill.mid { color:#c084fc; } .hpill.high { color:#f472b6; }
+    .aviator-stage { position:relative; width:100%; height:220px; border-radius:16px; overflow:hidden; border:1px solid rgba(255,255,255,0.1); background:#050408; margin-bottom:8px; }
     .aviator-stage canvas { width:100%; height:100%; display:block; }
 
-    /* DUAL BET PANELS */
     .bet-box { background:#161922; border:1px solid var(--line); border-radius:16px; padding:9px; margin-bottom:7px; }
-    .seg { display:grid; grid-template-columns:1fr 1fr; background:#0d1017; border-radius:999px; padding:2px; margin-bottom:8px; max-width:220px; margin-left:auto; margin-right:auto; }
-    .seg button { border:0; border-radius:999px; padding:4px 0; font-size:11px; font-weight:800; background:transparent; color:var(--muted); cursor:pointer; }
-    .seg button.active { background:#2b303c; color:#fff; }
     .bet-grid { display:grid; grid-template-columns:1fr 1.25fr; gap:8px; align-items:stretch; }
     .stepper { display:flex; align-items:center; justify-content:space-between; background:#0d1017; border:1px solid var(--line); border-radius:999px; padding:4px 8px; }
     .stepper button { width:24px; height:24px; border-radius:50%; border:0; background:#252a36; color:#fff; font-weight:900; cursor:pointer; }
     .stepper input { width:64px; text-align:center; border:0; background:transparent; color:#fff; font-weight:900; font-size:14px; outline:none; }
     .qgrid { display:grid; grid-template-columns:repeat(2,1fr); gap:4px; margin-top:5px; }
     .qbtn { border:0; border-radius:999px; padding:4px 0; background:#222733; color:#cbd5e1; font-size:11px; font-weight:800; cursor:pointer; }
-    .go-btn {
-      border:0; border-radius:16px; background:linear-gradient(180deg,#2fd154,#1ea83d); color:#fff;
-      font-weight:900; font-size:14px; cursor:pointer; padding:10px 8px; min-height:66px;
-      box-shadow:0 0 0 2px rgba(255,255,255,0.16) inset, 0 8px 20px rgba(40,167,69,0.35);
-    }
+    .go-btn { border:0; border-radius:16px; background:linear-gradient(180deg,#2fd154,#1ea83d); color:#fff; font-weight:900; font-size:14px; cursor:pointer; padding:10px 8px; min-height:66px; }
     .go-btn.cash { background:linear-gradient(180deg,#f59e0b,#d97706); color:#0b0d12; }
+    .go-btn.cashed { background:linear-gradient(180deg,#22c55e,#15803d); color:#fff; }
 
-    /* LIVE BETS LEADERBOARD */
-    .lb-tabs { display:grid; grid-template-columns:repeat(3,1fr); background:#0d1017; border-radius:999px; padding:3px; margin-bottom:8px; }
-    .lb-tabs button { border:0; border-radius:999px; padding:6px; font-size:12px; font-weight:800; background:transparent; color:var(--muted); cursor:pointer; }
-    .lb-tabs button.active { background:#2a2f3d; color:#fff; }
-    .lb-meta { display:flex; justify-content:space-between; align-items:center; font-size:12px; margin-bottom:6px; }
-    .lb-row {
-      display:grid; grid-template-columns:1.4fr 0.8fr 0.7fr 1fr; gap:6px; align-items:center;
-      padding:6px 8px; border-radius:10px; background:#0d1017; margin-bottom:4px; font-size:12px;
-    }
+    .lb-row { display:grid; grid-template-columns:1.4fr 0.8fr 0.7fr 1fr; gap:6px; align-items:center; padding:6px 8px; border-radius:10px; background:#0d1017; margin-bottom:4px; font-size:12px; }
     .lb-row.me { border:1px solid #2fd154; background:rgba(47,209,84,0.12); }
-    .avatar { width:20px; height:20px; border-radius:50%; display:inline-grid; place-items:center; font-size:10px; font-weight:900; background:#2b303c; margin-right:6px; }
     .mult-badge { padding:2px 7px; border-radius:999px; background:rgba(168,85,247,0.2); color:#c084fc; font-weight:800; text-align:center; font-size:11px; }
 
-    /* 4-PLAYER HD DICE GROUP */
-    .dice-stage { position:relative; width:100%; height:190px; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#091124; margin-bottom:8px; }
+    /* SPORTSBOOK */
+    .match-card { background:#161922; border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:8px; }
+    .match-top { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:4px; }
+    .match-teams { font-weight:800; font-size:13px; margin-bottom:7px; }
+    .odds-row { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; }
+    .odd-btn { border:1px solid var(--line); border-radius:9px; padding:6px 2px; background:#0d1017; color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; }
+    .odd-btn.picked { background:#28a745; color:#fff; border-color:#2fd154; }
+    .slip-box { background:#0d1017; border:1px solid rgba(47,209,84,0.4); border-radius:14px; padding:10px; margin-top:8px; }
+
+    /* 4P DICE */
+    .dice-stage { width:100%; height:180px; border-radius:14px; overflow:hidden; margin-bottom:8px; }
     .dice-stage canvas { width:100%; height:100%; display:block; }
     .seats-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:8px; }
-    .seat-card { background:#161922; border:1px solid var(--line); border-radius:13px; padding:9px; }
-    .seat-card.active { border-color:var(--gold); box-shadow:0 0 12px rgba(250,204,21,0.22); }
+    .seat-card { background:#161922; border:1px solid var(--line); border-radius:12px; padding:8px; }
     .seat-card.winner { border-color:#2fd154; background:rgba(47,209,84,0.12); }
 
     /* BINGO */
@@ -109,7 +90,7 @@
 
     .tab-page { display:none; }
     .tab-page.active { display:block; }
-    .bottom-nav { position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:6px; display:grid; grid-template-columns:repeat(5,1fr); gap:4px; z-index:50; }
+    .bottom-nav { position:fixed; left:0; right:0; bottom:0; background:var(--surface); border-top:1px solid var(--line); padding:6px; display:grid; grid-template-columns:repeat(5,1fr); gap:3px; z-index:50; }
     .nav-btn { background:transparent; border:0; color:var(--muted); font-size:10px; font-weight:800; padding:6px 2px; border-radius:10px; cursor:pointer; }
     .nav-btn.active { background:var(--surface2); color:#2fd154; }
   </style>
@@ -127,87 +108,58 @@
       </div>
     </div>
 
-    <!-- DEDICATED AVIATOR TAB -->
+    <!-- AVIATOR -->
     <div class="tab-page active" id="tab-aviator">
       <div class="card">
         <div class="hist-pills" id="histPills"></div>
         <div class="aviator-stage"><canvas id="aviatorCanvas"></canvas></div>
-
-        <!-- Bet Panel 1 -->
         <div class="bet-box">
-          <div class="seg">
-            <button class="active" id="p1BetMode" onclick="setMode(1,'bet')">Bet</button>
-            <button id="p1AutoMode" onclick="setMode(1,'auto')">Auto</button>
-          </div>
           <div class="bet-grid">
             <div>
-              <div class="stepper">
-                <button onclick="stepVal('aBet1',-2)">-</button>
-                <input id="aBet1" type="number" min="5" value="16" />
-                <button onclick="stepVal('aBet1',2)">+</button>
-              </div>
-              <div class="qgrid">
-                <button class="qbtn" onclick="setVal('aBet1',16)">16</button>
-                <button class="qbtn" onclick="setVal('aBet1',40)">40</button>
-                <button class="qbtn" onclick="setVal('aBet1',80)">80</button>
-                <button class="qbtn" onclick="setVal('aBet1',400)">400</button>
-              </div>
+              <div class="stepper"><button onclick="stepVal('aBet1',-2)">-</button><input id="aBet1" type="number" min="5" value="16" oninput="updateGoSubs()" /><button onclick="stepVal('aBet1',2)">+</button></div>
+              <div class="qgrid"><button class="qbtn" onclick="setVal('aBet1',16)">16</button><button class="qbtn" onclick="setVal('aBet1',40)">40</button><button class="qbtn" onclick="setVal('aBet1',80)">80</button><button class="qbtn" onclick="setVal('aBet1',400)">400</button></div>
             </div>
             <button class="go-btn" id="goBtn1" onclick="placeAviatorBet(1)">Bet<br><span id="goSub1">16.00 ETB</span></button>
           </div>
         </div>
-
-        <!-- Bet Panel 2 -->
         <div class="bet-box">
-          <div class="seg">
-            <button class="active" id="p2BetMode" onclick="setMode(2,'bet')">Bet</button>
-            <button id="p2AutoMode" onclick="setMode(2,'auto')">Auto</button>
-          </div>
           <div class="bet-grid">
             <div>
-              <div class="stepper">
-                <button onclick="stepVal('aBet2',-4)">-</button>
-                <input id="aBet2" type="number" min="5" value="40" />
-                <button onclick="stepVal('aBet2',4)">+</button>
-              </div>
-              <div class="qgrid">
-                <button class="qbtn" onclick="setVal('aBet2',16)">16</button>
-                <button class="qbtn" onclick="setVal('aBet2',40)">40</button>
-                <button class="qbtn" onclick="setVal('aBet2',80)">80</button>
-                <button class="qbtn" onclick="setVal('aBet2',400)">400</button>
-              </div>
+              <div class="stepper"><button onclick="stepVal('aBet2',-4)">-</button><input id="aBet2" type="number" min="5" value="40" oninput="updateGoSubs()" /><button onclick="stepVal('aBet2',4)">+</button></div>
+              <div class="qgrid"><button class="qbtn" onclick="setVal('aBet2',16)">16</button><button class="qbtn" onclick="setVal('aBet2',40)">40</button><button class="qbtn" onclick="setVal('aBet2',80)">80</button><button class="qbtn" onclick="setVal('aBet2',400)">400</button></div>
             </div>
             <button class="go-btn" id="goBtn2" onclick="placeAviatorBet(2)">Bet<br><span id="goSub2">40.00 ETB</span></button>
           </div>
         </div>
         <div class="msg" id="aviatorMsg"></div>
       </div>
-
-      <!-- LIVE BETS WITH BOTS -->
-      <div class="card">
-        <div class="lb-tabs">
-          <button class="active" id="lbAll" onclick="switchLb('all')">All Bets</button>
-          <button id="lbPrev" onclick="switchLb('prev')">Previous</button>
-          <button id="lbTop" onclick="switchLb('top')">Top</button>
-        </div>
-        <div class="lb-meta">
-          <div><strong id="betCounter">0/0</strong> <span class="sub">Bets</span></div>
-          <div><span class="sub">Total win ETB</span> <strong id="totalWinEtb" style="color:#2fd154;">0.00</strong></div>
-        </div>
-        <div id="lbList"></div>
-      </div>
+      <div class="card"><div id="lbList"></div></div>
     </div>
 
-    <!-- 4-PLAYER HD DICE GROUP TAB -->
+    <!-- SPORTS BETTING MENU -->
+    <div class="tab-page" id="tab-sports">
+      <div class="card">
+        <div class="sub" style="margin-bottom:8px;">⚽ የሁሉንም የኳስ ጨዋታዎች ቤቲንግ (1, X, 2, O2.5, BTTS)</div>
+        <div id="matchesList"></div>
+        <div class="slip-box">
+          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
+            <span>Bet Slip (<strong id="slipCount">0</strong>)</span>
+            <span>Total Odd: <strong id="slipOdd" style="color:var(--gold);">1.00x</strong></span>
+          </div>
+          <input id="slipStake" type="number" min="5" value="20" placeholder="መጠን (ETB)" />
+          <button class="btn" onclick="submitSportsBet()">⚽ ቤት አስገባ</button>
+          <div class="msg" id="sportsMsg"></div>
+        </div>
+      </div>
+      <div class="card"><div class="hist" id="sportsSlipsHist">ምንም የቤት ታሪክ የለም</div></div>
+    </div>
+
+    <!-- 4P DICE -->
     <div class="tab-page" id="tab-dice">
       <div class="card">
-        <div class="lb-meta">
-          <strong>🎲 4-Player HD Dice Group</strong>
-          <span>Pool: <strong id="dicePool" style="color:var(--gold);">0.00</strong> ETB</span>
-        </div>
         <div class="dice-stage"><canvas id="diceCanvas"></canvas></div>
         <div class="seats-grid" id="diceSeats"></div>
-        <input id="diceStake" type="number" min="5" value="20" placeholder="የግሩፕ መዋጮ (ETB)" />
+        <input id="diceStake" type="number" min="5" value="20" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
           <button class="btn" onclick="joinDiceGroup()">➕ ግሩፕ ግባ (Max 4)</button>
           <button class="btn" style="background:#d97706;" onclick="rollDiceGroup()">🎲 ዳይስ አንከባልል</button>
@@ -216,7 +168,7 @@
       </div>
     </div>
 
-    <!-- BINGO TAB -->
+    <!-- BINGO -->
     <div class="tab-page" id="tab-bingo">
       <div class="card">
         <div class="caller-top">
@@ -244,7 +196,7 @@
       <div class="card"><div id="myCards"></div></div>
     </div>
 
-    <!-- WALLET TAB -->
+    <!-- WALLET -->
     <div class="tab-page" id="tab-wallet">
       <div class="card">
         <div class="sub" style="margin-bottom:6px;">💰 ዲፖዚት (<span id="depPhone">0973703656</span>)</div>
@@ -262,23 +214,14 @@
       </div>
       <div class="card"><div class="hist" id="depHistory">ምንም የለም</div></div>
     </div>
-
-    <!-- MORE TAB -->
-    <div class="tab-page" id="tab-more">
-      <div class="card">
-        <div class="sub" style="margin-bottom:6px;">ℹ️ ታሬ ቢንጎ</div>
-        <div class="hist">• Aviator በራሱ ሜኑ ከብዙ ቦቶች ቀጥታ cashout ጋር።<br/>• 4-Player HD Dice Group (እስከ 4 ሰው በጋራ ብር መድበው)።<br/>• ዲፖዚት ሲጸድቅ ባላንስ ያለ refresh ይጨምራል።</div>
-        <button class="btn alt" onclick="sharePhoneNow()">📱 ስልክ አጋራ</button>
-      </div>
-    </div>
   </div>
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="aviator" onclick="switchTab('aviator')">✈️ Aviator</button>
+    <button class="nav-btn" data-tab="sports" onclick="switchTab('sports')">⚽ ኳስ</button>
     <button class="nav-btn" data-tab="dice" onclick="switchTab('dice')">🎲 4P Dice</button>
     <button class="nav-btn" data-tab="bingo" onclick="switchTab('bingo')">🎯 ቢንጎ</button>
     <button class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')">💰 Wallet</button>
-    <button class="nav-btn" data-tab="more" onclick="switchTab('more')">ℹ️ ተጨማሪ</button>
   </nav>
 
   <script>
@@ -300,6 +243,7 @@
     function switchTab(t) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+      if (t === 'sports') loadSports();
     }
 
     function formatUserName(u) {
@@ -317,361 +261,243 @@
     }
     const userObj = getUser(); myId = String(userObj.id); myName = formatUserName(userObj);
 
+    // --- SPORTSBOOK ---
+    let sportsMatches = [];
+    let slipMap = {};
+
+    async function loadSports() {
+      const r = await fetch(`/api/sports/matches?userId=${encodeURIComponent(myId)}`);
+      const d = await r.json();
+      if (!d.ok) return;
+      sportsMatches = d.matches || [];
+      renderMatches();
+      renderSportsSlips(d.slips || []);
+    }
+
+    function togglePick(matchId, pick, odd) {
+      if (slipMap[matchId] && slipMap[matchId].pick === pick) delete slipMap[matchId];
+      else slipMap[matchId] = { matchId, pick, odd };
+      renderMatches();
+      updateSlipSummary();
+    }
+
+    function updateSlipSummary() {
+      const vals = Object.values(slipMap);
+      document.getElementById('slipCount').textContent = vals.length;
+      const totalOdd = vals.reduce((acc, x) => acc * Number(x.odd), 1);
+      document.getElementById('slipOdd').textContent = totalOdd.toFixed(2) + 'x';
+    }
+
+    function renderMatches() {
+      const labels = { '1': '1', 'X': 'X', '2': '2', 'O25': 'O2.5', 'BTTS': 'BTTS' };
+      document.getElementById('matchesList').innerHTML = sportsMatches.map(m => `
+        <div class="match-card">
+          <div class="match-top"><span>${m.league}</span><span>${m.kick}</span></div>
+          <div class="match-teams">${m.home} vs ${m.away}</div>
+          <div class="odds-row">
+            ${Object.keys(labels).map(k => {
+              const picked = slipMap[m.id] && slipMap[m.id].pick === k;
+              return `<button class="odd-btn ${picked ? 'picked' : ''}" onclick="togglePick('${m.id}','${k}',${m.odds[k]})">${labels[k]}<br>${Number(m.odds[k]).toFixed(2)}</button>`;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderSportsSlips(slips) {
+      document.getElementById('sportsSlipsHist').innerHTML = (slips || []).map(s =>
+        `<div>• <strong>${s.id}</strong>: ${s.stake} ETB @ ${s.totalOdd}x → <strong style="color:${s.status==='WON'?'#2fd154':'#f87171'}">${s.status} (${s.payout} ETB)</strong></div>`
+      ).join('') || 'ምንም የቤት ታሪክ የለም';
+    }
+
+    async function submitSportsBet() {
+      const stake = Number(document.getElementById('slipStake').value || 20);
+      const selections = Object.values(slipMap);
+      const r = await fetch('/api/sports/bet', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: myId, selections, stake })
+      });
+      const d = await r.json();
+      if (!d.ok) { document.getElementById('sportsMsg').textContent = '⚠️ ' + d.error; return; }
+      slipMap = {}; renderMatches(); updateSlipSummary();
+      renderSportsSlips(d.slips || []);
+      document.getElementById('sportsMsg').textContent = `${d.slip.status === 'WON' ? '🏆 WON' : '❌ LOST'} ${d.slip.payout} ETB @${d.slip.totalOdd}x`;
+    }
+
+    // --- AVIATOR ---
     function setVal(id, v) { document.getElementById(id).value = v; updateGoSubs(); }
-    function stepVal(id, d) {
-      const el = document.getElementById(id);
-      el.value = Math.max(5, Number(el.value || 0) + d);
-      updateGoSubs();
-    }
+    function stepVal(id, d) { const el = document.getElementById(id); el.value = Math.max(5, Number(el.value || 0) + d); updateGoSubs(); }
     function updateGoSubs() {
-      document.getElementById('goSub1').textContent = Number(document.getElementById('aBet1').value || 0).toFixed(2) + ' ETB';
-      document.getElementById('goSub2').textContent = Number(document.getElementById('aBet2').value || 0).toFixed(2) + ' ETB';
+      [1, 2].forEach(n => {
+        const p = av.panel[n]; const btn = document.getElementById('goBtn' + n);
+        if (p.active && !p.cashed && av.phase === 'flying') {
+          btn.className = 'go-btn cash';
+          btn.innerHTML = `CASH OUT<br><span>${(p.bet * av.mult).toFixed(2)} ETB (${av.mult.toFixed(2)}x)</span>`;
+        } else if (p.cashed) {
+          btn.className = 'go-btn cashed';
+          btn.innerHTML = `✅ CASHED<br><span>${p.lastWin.toFixed(2)} ETB</span>`;
+        } else {
+          btn.className = 'go-btn';
+          btn.innerHTML = `Bet<br><span>${Number(document.getElementById('aBet' + n).value || 0).toFixed(2)} ETB</span>`;
+        }
+      });
     }
-    updateGoSubs();
 
-    // --- HD HiDPI CANVAS ---
-    const aCanvas = document.getElementById('aviatorCanvas');
-    const aCtx = aCanvas.getContext('2d');
-    const dCanvas = document.getElementById('diceCanvas');
-    const dCtx = dCanvas.getContext('2d');
-
+    const aCanvas = document.getElementById('aviatorCanvas'); const aCtx = aCanvas.getContext('2d');
+    const dCanvas = document.getElementById('diceCanvas'); const dCtx = dCanvas.getContext('2d');
     function fitCanvas(canvas, ctx) {
       const dpr = Math.max(2, window.devicePixelRatio || 2);
       const rect = canvas.getBoundingClientRect();
-      const w = Math.max(300, Math.round(rect.width || 520));
-      const h = Math.max(180, Math.round(rect.height || 225));
+      const w = Math.max(300, Math.round(rect.width || 520)); const h = Math.max(180, Math.round(rect.height || 220));
       if (canvas.width !== w * dpr || canvas.height !== h * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { w, h };
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { w, h };
     }
 
-    // --- AVIATOR ENGINE WITH MANY LIVE BOTS ---
-    const botNames = ['x***e','d***r','g***a','g***t','t***c','u***h','a***u','f***d','r***n','n***s','e***h','h***w','v***z','b***c','m***q','k***l'];
+    const botNames = ['x***e','d***r','g***a','g***t','t***c','u***h','a***u','f***d','r***n','n***s'];
     let av = {
-      phase: 'flying', mult: 1.0, crashAt: 2.35, t: 0,
-      history: [1.94, 3.95, 2.24, 5.61, 1.04, 4.10, 1.58, 2.02],
-      prevBots: [], topBots: [], liveBots: [],
-      panel: {
-        1: { active: false, bet: 0, cashed: false, mult: 0, mode: 'bet' },
-        2: { active: false, bet: 0, cashed: false, mult: 0, mode: 'bet' }
-      },
-      lbTab: 'all'
+      phase: 'flying', mult: 1.0, crashAt: 1.85, t: 0,
+      history: [1.34, 1.94, 1.12, 3.95, 1.04, 2.24, 1.18, 1.58],
+      liveBots: [],
+      panel: { 1: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null }, 2: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null } }
     };
-
-    function setMode(p, m) {
-      av.panel[p].mode = m;
-      document.getElementById(`p${p}BetMode`).classList.toggle('active', m === 'bet');
-      document.getElementById(`p${p}AutoMode`).classList.toggle('active', m === 'auto');
-    }
-
     function spawnBotRound() {
-      const count = 18 + Math.floor(Math.random() * 14);
-      av.liveBots = Array.from({ length: count }, (_, i) => {
-        const name = botNames[(i + Math.floor(Math.random() * 8)) % botNames.length];
-        const bet = [16, 40, 80, 100, 164, 200, 400, 840][Math.floor(Math.random() * 8)];
-        const cashTarget = Number((1.15 + Math.random() * 4.2).toFixed(2));
-        return { id: 'b_' + i, name, bet, cashTarget, cashedAt: null, win: 0, isMe: false };
-      });
+      av.liveBots = Array.from({ length: 16 }, (_, i) => ({
+        id: 'b_' + i, name: botNames[i % botNames.length],
+        bet: [16, 40, 80, 100, 200][i % 5], cashTarget: Number((1.15 + Math.random() * 2.4).toFixed(2)),
+        cashedAt: null, win: 0, isMe: false
+      }));
     }
     spawnBotRound();
-
     function renderHistoryPills() {
-      document.getElementById('histPills').innerHTML = av.history.slice(0, 12).map(x =>
-        `<span class="hpill ${x >= 5 ? 'high' : (x >= 2 ? 'mid' : '')}">${Number(x).toFixed(2)}x</span>`
-      ).join('');
+      document.getElementById('histPills').innerHTML = av.history.slice(0, 12).map(x => `<span class="hpill ${x>=5?'high':(x>=2?'mid':'')}">${Number(x).toFixed(2)}x</span>`).join('');
     }
     renderHistoryPills();
 
-    function switchLb(tab) {
-      av.lbTab = tab;
-      ['all','prev','top'].forEach(k => document.getElementById('lb' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === tab));
-      renderLeaderboard();
-    }
-
-    function renderLeaderboard() {
-      const list = av.lbTab === 'prev' ? av.prevBots : (av.lbTab === 'top' ? av.topBots : av.liveBots);
-      const cashedCount = list.filter(x => x.cashedAt || x.isMe && av.panel[1].cashed).length;
-      const totalWin = list.reduce((s, x) => s + Number(x.win || 0), 0);
-      document.getElementById('betCounter').textContent = `${cashedCount}/${list.length}`;
-      document.getElementById('totalWinEtb').textContent = totalWin.toFixed(2);
-      document.getElementById('lbList').innerHTML = list.slice(0, 14).map(x =>
-        `<div class="lb-row ${x.isMe ? 'me' : ''}">
-          <div><span class="avatar">${x.name[0].toUpperCase()}</span>${x.name}</div>
-          <div>${Number(x.bet).toFixed(2)}</div>
-          <div>${x.cashedAt ? `<span class="mult-badge">${Number(x.cashedAt).toFixed(2)}x</span>` : '<span class="sub">...</span>'}</div>
-          <div style="text-align:right;color:${x.win ? '#2fd154' : 'var(--muted)'};font-weight:800;">${x.win ? Number(x.win).toFixed(2) : '-'}</div>
-        </div>`
-      ).join('');
-    }
-
     async function placeAviatorBet(panelNo) {
       const p = av.panel[panelNo];
-      const btn = document.getElementById('goBtn' + panelNo);
       if (p.active && !p.cashed && av.phase === 'flying') {
-        p.cashed = true; p.mult = av.mult;
-        const payout = Number((p.bet * av.mult).toFixed(2));
-        document.getElementById('aviatorMsg').textContent = `✅ Cash Out Panel ${panelNo}: ${payout.toFixed(2)} ETB @${av.mult.toFixed(2)}x`;
-        btn.classList.remove('cash');
-        btn.innerHTML = `Bet<br><span>${Number(document.getElementById('aBet' + panelNo).value || 16).toFixed(2)} ETB</span>`;
+        const r = await fetch('/api/casino/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, game: 'crash_cashout', sessionId: p.sessionId, clientMult: av.mult }) });
+        const d = await r.json(); if (!d.ok) return;
+        p.cashed = true; p.lastWin = Number(d.payout || 0);
+        const row = av.liveBots.find(x => x.id === 'me_' + panelNo);
+        if (row && d.win) { row.cashedAt = d.cashMult; row.win = p.lastWin; }
+        updateGoSubs();
+        document.getElementById('aviatorMsg').textContent = `✅ በቃኝ! Cash Out: ${p.lastWin.toFixed(2)} ETB`;
         return;
       }
       const bet = Number(document.getElementById('aBet' + panelNo).value || 16);
-      const r = await fetch('/api/casino/play', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: myId, game: 'crash', bet, cashoutAt: 1.5 })
-      });
-      const d = await r.json();
-      if (!d.ok) { document.getElementById('aviatorMsg').textContent = '⚠️ ' + d.error; return; }
-      p.active = true; p.bet = bet; p.cashed = false;
+      const r = await fetch('/api/casino/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, game: 'crash_start', bet, slot: panelNo }) });
+      const d = await r.json(); if (!d.ok) { document.getElementById('aviatorMsg').textContent = '⚠️ ' + d.error; return; }
+      p.active = true; p.bet = bet; p.cashed = false; p.lastWin = 0; p.sessionId = d.sessionId;
       av.liveBots.unshift({ id: 'me_' + panelNo, name: myName, bet, cashTarget: 99, cashedAt: null, win: 0, isMe: true });
-      btn.classList.add('cash');
-      btn.innerHTML = `CASH OUT<br><span>Panel ${panelNo}</span>`;
-      document.getElementById('aviatorMsg').textContent = `✈️ Bet placed (${bet} ETB) — Cash Out before FLEW AWAY!`;
+      updateGoSubs();
     }
 
     function drawAviatorFrame() {
-      const { w, h } = fitCanvas(aCanvas, aCtx);
-      av.t += 0.03;
-      aCtx.clearRect(0, 0, w, h);
-
-      const bg = aCtx.createRadialGradient(w * 0.5, h * 0.5, 10, w * 0.5, h * 0.5, w * 0.7);
-      bg.addColorStop(0, av.phase === 'crashed' ? '#3a0714' : '#260822');
-      bg.addColorStop(1, '#050408');
+      const { w, h } = fitCanvas(aCanvas, aCtx); av.t += 0.03; aCtx.clearRect(0, 0, w, h);
+      const bg = aCtx.createRadialGradient(w*0.5, h*0.5, 10, w*0.5, h*0.5, w*0.7);
+      bg.addColorStop(0, av.phase === 'crashed' ? '#3a0714' : '#260822'); bg.addColorStop(1, '#050408');
       aCtx.fillStyle = bg; aCtx.fillRect(0, 0, w, h);
-
-      // Sunburst rays
-      aCtx.save(); aCtx.translate(0, h);
-      for (let i = 0; i < 14; i++) {
-        const a = i * Math.PI / 7 + av.t * 0.07;
-        aCtx.beginPath(); aCtx.moveTo(0, 0); aCtx.arc(0, 0, w * 1.2, a, a + 0.12); aCtx.closePath();
-        aCtx.fillStyle = 'rgba(255,255,255,0.03)'; aCtx.fill();
-      }
-      aCtx.restore();
-
       if (av.phase === 'flying') {
-        av.mult = Number((av.mult + 0.012 + (av.mult - 1) * 0.008).toFixed(2));
-        // Bots cash out dynamically
-        av.liveBots.forEach(b => {
-          if (!b.isMe && !b.cashedAt && av.mult >= b.cashTarget) {
-            b.cashedAt = av.mult;
-            b.win = Number((b.bet * b.cashedAt).toFixed(2));
-          }
-        });
-        renderLeaderboard();
+        av.mult = Number((av.mult + 0.011).toFixed(2)); updateGoSubs();
+        av.liveBots.forEach(b => { if (!b.isMe && !b.cashedAt && av.mult >= b.cashTarget) { b.cashedAt = av.mult; b.win = Number((b.bet * b.cashedAt).toFixed(2)); } });
+        document.getElementById('lbList').innerHTML = av.liveBots.slice(0, 10).map(x =>
+          `<div class="lb-row ${x.isMe?'me':''}"><div>${x.name}</div><div>${x.bet}</div><div>${x.cashedAt?`<span class="mult-badge">${x.cashedAt}x</span>`:'...'}</div><div style="text-align:right;color:#2fd154;">${x.win||'-'}</div></div>`
+        ).join('');
         if (av.mult >= av.crashAt) {
-          av.phase = 'crashed';
-          av.history.unshift(av.mult);
-          renderHistoryPills();
-          av.prevBots = av.liveBots.map(x => ({ ...x }));
-          av.topBots = [...av.prevBots].sort((a, b) => (b.win || 0) - (a.win || 0));
-          [1, 2].forEach(n => {
-            av.panel[n].active = false;
-            const btn = document.getElementById('goBtn' + n);
-            btn.classList.remove('cash');
-            btn.innerHTML = `Bet<br><span>${Number(document.getElementById('aBet' + n).value || 16).toFixed(2)} ETB</span>`;
-          });
-          setTimeout(() => {
-            av.mult = 1.0;
-            av.crashAt = Number((1.18 + Math.pow(Math.random(), 2.2) * 5.8).toFixed(2));
-            av.phase = 'flying';
-            spawnBotRound();
-          }, 2600);
+          av.phase = 'crashed'; av.history.unshift(av.mult); renderHistoryPills();
+          [1,2].forEach(n => { av.panel[n].active = false; av.panel[n].cashed = false; }); updateGoSubs();
+          setTimeout(() => { av.mult = 1.0; av.crashAt = Number((1.15 + Math.pow(Math.random(), 2.8) * 4.2).toFixed(2)); av.phase = 'flying'; spawnBotRound(); }, 2200);
         }
       }
-
       const p = Math.min(1, (av.mult - 1) / 3.5);
-      const px = 36 + p * (w - 96);
-      const py = (h - 26) - Math.pow(p, 1.25) * (h - 70);
-
+      const px = 36 + p * (w - 96); const py = (h - 26) - Math.pow(p, 1.25) * (h - 70);
       if (av.phase === 'flying') {
-        const area = aCtx.createLinearGradient(0, py, 0, h);
-        area.addColorStop(0, 'rgba(225,29,72,0.52)');
-        area.addColorStop(1, 'rgba(225,29,72,0.03)');
-        aCtx.beginPath(); aCtx.moveTo(0, h); aCtx.quadraticCurveTo(px * 0.6, h - 6, px, py); aCtx.lineTo(px, h); aCtx.closePath();
-        aCtx.fillStyle = area; aCtx.fill();
-
-        aCtx.beginPath(); aCtx.moveTo(0, h); aCtx.quadraticCurveTo(px * 0.6, h - 6, px, py);
-        aCtx.strokeStyle = '#ff1e42'; aCtx.lineWidth = 3.5; aCtx.stroke();
-
-        // Red Aviator plane
-        aCtx.save(); aCtx.translate(px, py); aCtx.rotate(-0.2);
-        aCtx.fillStyle = '#ff1e42';
-        aCtx.beginPath(); aCtx.moveTo(-22, 4); aCtx.lineTo(-15, -7); aCtx.lineTo(16, -5); aCtx.lineTo(24, 3); aCtx.lineTo(-20, 6); aCtx.closePath(); aCtx.fill();
-        aCtx.fillStyle = '#fecdd3';
-        aCtx.beginPath(); aCtx.moveTo(-6, -2); aCtx.lineTo(8, -2); aCtx.lineTo(3, -12); aCtx.lineTo(-5, -12); aCtx.closePath(); aCtx.fill();
-        aCtx.restore();
+        aCtx.beginPath(); aCtx.moveTo(0, h); aCtx.quadraticCurveTo(px*0.6, h-6, px, py); aCtx.strokeStyle = '#ff1e42'; aCtx.lineWidth = 3.5; aCtx.stroke();
+        aCtx.fillStyle = '#ff1e42'; aCtx.beginPath(); aCtx.arc(px, py, 8, 0, Math.PI*2); aCtx.fill();
       }
-
-      aCtx.textAlign = 'center';
-      if (av.phase === 'crashed') {
-        aCtx.fillStyle = '#fff'; aCtx.font = '800 18px sans-serif'; aCtx.fillText('FLEW AWAY!', w / 2, h / 2 - 22);
-        aCtx.fillStyle = '#ff1e42'; aCtx.font = '900 44px sans-serif'; aCtx.fillText(`${av.mult.toFixed(2)}x`, w / 2, h / 2 + 22);
-      } else {
-        aCtx.fillStyle = '#fff'; aCtx.font = '900 46px sans-serif'; aCtx.fillText(`${av.mult.toFixed(2)}x`, w / 2, h / 2 + 12);
-      }
-      aCtx.textAlign = 'left';
-      requestAnimationFrame(drawAviatorFrame);
+      aCtx.textAlign = 'center'; aCtx.fillStyle = av.phase === 'crashed' ? '#ff1e42' : '#fff'; aCtx.font = '900 42px sans-serif';
+      aCtx.fillText(av.phase === 'crashed' ? `FLEW ${av.mult.toFixed(2)}x` : `${av.mult.toFixed(2)}x`, w/2, h/2 + 12);
+      aCtx.textAlign = 'left'; requestAnimationFrame(drawAviatorFrame);
     }
 
-    // --- 4-PLAYER HD DICE GROUP ---
-    let diceGroup = {
-      players: [
-        { id: myId, name: myName, bet: 20, roll: 0 },
-        { id: 'bot1', name: 'Bot_1', bet: 20, roll: 0 },
-        { id: 'bot2', name: 'Bot_2', bet: 20, roll: 0 }
-      ],
-      rolling: false, t: 0, winnerId: null
-    };
-
+    // --- 4P DICE ---
+    let diceGroup = { players: [{ id: myId, name: myName, bet: 20, roll: 0 }, { id: 'b1', name: 'Bot_1', bet: 20, roll: 0 }], rolling: false, t: 0, winnerId: null };
     function renderDiceSeats() {
-      const pool = diceGroup.players.reduce((s, p) => s + Number(p.bet || 0), 0);
-      document.getElementById('dicePool').textContent = pool.toFixed(2);
       document.getElementById('diceSeats').innerHTML = Array.from({ length: 4 }, (_, i) => {
         const p = diceGroup.players[i];
-        if (!p) return `<div class="seat-card"><div class="sub">Seat #${i+1}</div><strong>Empty Slot</strong></div>`;
-        const isWin = diceGroup.winnerId === p.id;
-        return `<div class="seat-card ${isWin ? 'winner' : ''}">
-          <div style="display:flex;justify-content:space-between;"><strong>${p.name}</strong><span>🎲 ${p.roll || '-'}</span></div>
-          <div class="sub">Bet: ${Number(p.bet).toFixed(2)} ETB ${isWin ? '• 🏆 WIN' : ''}</div>
-        </div>`;
+        if (!p) return `<div class="seat-card"><div class="sub">Seat #${i+1}</div><strong>Empty</strong></div>`;
+        return `<div class="seat-card ${diceGroup.winnerId===p.id?'winner':''}"><strong>${p.name}</strong> • 🎲 ${p.roll||'-'}<div class="sub">Bet: ${p.bet} ETB</div></div>`;
       }).join('');
     }
     renderDiceSeats();
-
     function joinDiceGroup() {
       const stake = Number(document.getElementById('diceStake').value || 20);
-      if (diceGroup.players.some(p => p.id === myId)) {
-        document.getElementById('diceMsg').textContent = 'ቀድሞ በግሩፑ ውስጥ ነዎት።';
-        return;
-      }
-      if (diceGroup.players.length >= 4) {
-        document.getElementById('diceMsg').textContent = 'ግሩፑ 4 ሰው ሞልቷል።';
-        return;
-      }
-      diceGroup.players.push({ id: myId, name: myName, bet: stake, roll: 0 });
-      renderDiceSeats();
-      document.getElementById('diceMsg').textContent = `✅ በ ${stake} ETB ወደ 4-Player Dice Group ገቡ።`;
+      if (diceGroup.players.length < 4 && !diceGroup.players.some(p => p.id === myId)) { diceGroup.players.push({ id: myId, name: myName, bet: stake, roll: 0 }); renderDiceSeats(); }
     }
-
     async function rollDiceGroup() {
       const stake = Number(document.getElementById('diceStake').value || 20);
-      const r = await fetch('/api/casino/play', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: myId, game: 'dice', bet: stake, target: 50 })
-      });
-      const d = await r.json();
-      if (!d.ok) { document.getElementById('diceMsg').textContent = '⚠️ ' + d.error; return; }
+      const r = await fetch('/api/casino/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, game: 'dice', bet: stake, target: 45 }) });
+      const d = await r.json(); if (!d.ok) return;
       diceGroup.rolling = true;
       setTimeout(() => {
-        diceGroup.rolling = false;
-        let best = { id: null, roll: 0 };
-        diceGroup.players.forEach(p => {
-          p.roll = p.id === myId ? Math.max(1, Math.min(6, Math.ceil((d.roll / 100) * 6))) : (1 + Math.floor(Math.random() * 6));
-          if (p.roll > best.roll) best = { id: p.id, roll: p.roll };
-        });
-        diceGroup.winnerId = best.id;
-        renderDiceSeats();
-        const pool = diceGroup.players.reduce((s, p) => s + Number(p.bet || 0), 0);
-        const winPlayer = diceGroup.players.find(p => p.id === best.id);
-        document.getElementById('diceMsg').textContent = `🏆 ${winPlayer.name} (${best.roll}) አሸነፈ — Pool: ${pool.toFixed(2)} ETB`;
-      }, 900);
+        diceGroup.rolling = false; let best = { id: null, roll: 0 };
+        diceGroup.players.forEach(p => { p.roll = 1 + Math.floor(Math.random() * 6); if (p.roll > best.roll) best = { id: p.id, roll: p.roll }; });
+        diceGroup.winnerId = best.id; renderDiceSeats();
+        document.getElementById('diceMsg').textContent = `🏆 ${diceGroup.players.find(p => p.id === best.id).name} አሸነፈ!`;
+      }, 800);
     }
-
     function drawDiceFrame() {
-      const { w, h } = fitCanvas(dCanvas, dCtx);
-      diceGroup.t += 0.25;
-      dCtx.clearRect(0, 0, w, h);
-      const bg = dCtx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#0f172a'); bg.addColorStop(1, '#060a14');
-      dCtx.fillStyle = bg; dCtx.fillRect(0, 0, w, h);
-
-      const n = diceGroup.players.length;
-      const gap = w / (n + 1);
+      const { w, h } = fitCanvas(dCanvas, dCtx); diceGroup.t += 0.25; dCtx.clearRect(0, 0, w, h);
+      dCtx.fillStyle = '#091124'; dCtx.fillRect(0, 0, w, h);
+      const gap = w / (diceGroup.players.length + 1);
       diceGroup.players.forEach((p, i) => {
-        const cx = gap * (i + 1);
-        const cy = h / 2 + (diceGroup.rolling ? Math.sin(diceGroup.t + i * 2) * 14 : 0);
-        const val = diceGroup.rolling ? (1 + Math.floor(Math.random() * 6)) : (p.roll || 6);
-        dCtx.save(); dCtx.translate(cx, cy);
-        if (diceGroup.rolling) dCtx.rotate(Math.sin(diceGroup.t + i) * 0.35);
+        const cx = gap * (i + 1), cy = h / 2 + (diceGroup.rolling ? Math.sin(diceGroup.t + i) * 12 : 0);
         dCtx.fillStyle = diceGroup.winnerId === p.id ? '#2fd154' : '#f8fafc';
-        dCtx.beginPath(); dCtx.roundRect(-28, -28, 56, 56, 12); dCtx.fill();
-        dCtx.fillStyle = '#090b10'; dCtx.font = '900 26px sans-serif'; dCtx.textAlign = 'center';
-        dCtx.fillText(String(val), 0, 9);
-        dCtx.fillStyle = '#cbd5e1'; dCtx.font = 'bold 11px sans-serif';
-        dCtx.fillText(p.name, 0, 44);
-        dCtx.restore();
+        dCtx.beginPath(); dCtx.roundRect(cx - 24, cy - 24, 48, 48, 10); dCtx.fill();
+        dCtx.fillStyle = '#090b10'; dCtx.font = '900 22px sans-serif'; dCtx.textAlign = 'center';
+        dCtx.fillText(String(diceGroup.rolling ? (1 + Math.floor(Math.random() * 6)) : (p.roll || 6)), cx, cy + 8);
       });
-      requestAnimationFrame(drawDiceFrame);
+      dCtx.textAlign = 'left'; requestAnimationFrame(drawDiceFrame);
     }
+    drawAviatorFrame(); drawDiceFrame();
 
-    drawAviatorFrame();
-    drawDiceFrame();
-
-    // --- BINGO & WALLET (SERVER UNTOUCHED) ---
-    function sharePhoneNow() {
-      if (tg && typeof tg.requestContact === 'function') {
-        tg.requestContact((ok, ev) => {
-          const phone = ev && ev.responseUnsafe && ev.responseUnsafe.contact && ev.responseUnsafe.contact.phone_number;
-          if (ok && phone) fetch('/api/phone', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, phone }) }).catch(() => {});
-        });
-      }
-    }
+    // --- BINGO & WALLET ---
     async function submitDeposit() {
-      const amount = Number(document.getElementById('depAmount').value);
-      const sms = document.getElementById('depSms').value.trim();
+      const amount = Number(document.getElementById('depAmount').value); const sms = document.getElementById('depSms').value.trim();
       const r = await fetch('/api/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, sms }) });
-      const d = await r.json();
-      document.getElementById('depMsg').textContent = d.ok ? `⏳ ተልኳል (${d.deposit.id})` : ('⚠️ ' + d.error);
+      const d = await r.json(); document.getElementById('depMsg').textContent = d.ok ? `⏳ ${d.deposit.id}` : d.error;
     }
     async function submitWithdraw() {
-      const amount = Number(document.getElementById('wdAmount').value);
-      const phone = document.getElementById('wdPhone').value.trim() || myPhone;
+      const amount = Number(document.getElementById('wdAmount').value); const phone = document.getElementById('wdPhone').value.trim() || myPhone;
       const r = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, phone }) });
-      const d = await r.json();
-      document.getElementById('wdMsg').textContent = d.ok ? `⏳ ተልኳል (${d.withdrawal.id})` : ('⚠️ ' + d.error);
+      const d = await r.json(); document.getElementById('wdMsg').textContent = d.ok ? `⏳ ${d.withdrawal.id}` : d.error;
     }
-    function joinStake(stake) {
-      currentStake = Number(stake);
-      document.querySelectorAll('.stake-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.stake) === currentStake));
-      socket.emit('join_room', currentStake);
-    }
-    function renderWinner(w) {
-      const el = document.getElementById('winnerBanner');
-      if (!w || !w.name) { el.style.display = 'none'; return; }
-      el.style.display = 'block';
-      el.innerHTML = `🏆 አሸናፊ (Round #${w.roundId || ''}): <strong>${w.name}</strong> • ካርቴላ #${w.cardNum} • ${Number(w.prize || 0).toFixed(2)} ETB`;
-    }
+    function joinStake(stake) { currentStake = Number(stake); document.querySelectorAll('.stake-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.stake) === currentStake)); socket.emit('join_room', currentStake); }
+    function renderWinner(w) { const el = document.getElementById('winnerBanner'); if (!w || !w.name) { el.style.display = 'none'; return; } el.style.display = 'block'; el.innerHTML = `🏆 ${w.name} • #${w.cardNum} • ${Number(w.prize || 0).toFixed(2)} ETB`; }
     function renderRoom(room) {
-      currentRoom = room;
-      document.getElementById('roundId').textContent = room.roundId;
-      document.getElementById('statusText').textContent = room.status;
+      currentRoom = room; document.getElementById('roundId').textContent = room.roundId; document.getElementById('statusText').textContent = room.status;
       document.getElementById('countdown').textContent = room.status === 'countdown' ? Number(room.countdown || 0) + BONUS_PICK_SECONDS : room.countdown;
-      document.getElementById('totalPot').textContent = room.totalPot;
-      document.getElementById('prizePool').textContent = room.prizePool;
-      const last = room.calledNumbers && room.calledNumbers.length ? room.calledNumbers[room.calledNumbers.length - 1] : '-';
-      document.getElementById('lastCall').textContent = last;
+      document.getElementById('totalPot').textContent = room.totalPot; document.getElementById('prizePool').textContent = room.prizePool;
+      document.getElementById('lastCall').textContent = room.calledNumbers?.length ? room.calledNumbers[room.calledNumbers.length - 1] : '-';
       renderWinner(room.winningCard || room.lastWinner);
       const grid = document.getElementById('grid600'); grid.innerHTML = '';
       for (let i = 1; i <= 600; i++) {
         const b = document.createElement('button'); b.className = 'cbtn'; b.textContent = i;
-        const taken = room.takenCards && room.takenCards[i];
+        const taken = room.takenCards?.[i];
         if (taken) { b.classList.add(String(taken.telegramId) === myId ? 'mine' : 'taken'); b.disabled = true; }
         else b.onclick = () => socket.emit('select_card', { stake: currentStake, cardNumber: i });
         grid.appendChild(b);
       }
       const set = new Set(room.calledNumbers || []);
-      const mine = room.players && room.players[myId] ? room.players[myId].cards : [];
-      document.getElementById('myCards').innerHTML = mine.map(c => `<div class="sub">ካርቴላ #${c.number}</div><div class="board">${c.grid.flat().map(v => `<div class="cell ${(v === 'FREE' || set.has(v)) ? 'hit' : ''}">${v}</div>`).join('')}</div>`).join('') || '<div class="sub">ገና ካርቴላ አልመረጡም።</div>';
+      const mine = room.players?.[myId]?.cards || [];
+      document.getElementById('myCards').innerHTML = mine.map(c => `<div class="sub">ካርቴላ #${c.number}</div><div class="board">${c.grid.flat().map(v => `<div class="cell ${(v==='FREE'||set.has(v))?'hit':''}">${v}</div>`).join('')}</div>`).join('') || '<div class="sub">ገና ካርቴላ አልመረጡም።</div>';
     }
-
     socket.on('connect', () => { socket.emit('auth', { initData: tg ? tg.initData : '', devUser: userObj }); joinStake(currentStake); });
     socket.on('user_data', (u) => {
       myName = u.name || myName; myPhone = u.phone || '';
-      document.getElementById('userName').textContent = `${myName} (${u.id})`;
-      document.getElementById('userPhone').textContent = myPhone || 'ያልተጋራ';
+      document.getElementById('userName').textContent = `${myName} (${u.id})`; document.getElementById('userPhone').textContent = myPhone || 'ያልተጋራ';
       document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
-      diceGroup.players[0].name = myName; renderDiceSeats();
-      if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
       if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
       document.getElementById('depHistory').innerHTML = (u.deposits || []).map(d => `<div>• ${d.id}: <strong>${d.amount} ETB</strong> — ${d.status}</div>`).join('') || 'ምንም የለም';
     });
@@ -681,7 +507,6 @@
     socket.on('winner_announced', ({ stake, winner }) => { if (stake === currentStake) renderWinner(winner); });
     socket.on('countdown', ({ stake, countdown }) => { if (stake === currentStake && currentRoom) document.getElementById('countdown').textContent = currentRoom.status === 'countdown' ? Number(countdown || 0) + BONUS_PICK_SECONDS : countdown; });
     socket.on('number_called', ({ stake, calledNumbers, prizePool }) => { if (stake === currentStake && currentRoom) { currentRoom.calledNumbers = calledNumbers; currentRoom.prizePool = prizePool; renderRoom(currentRoom); } });
-    socket.on('error_msg', (m) => { document.getElementById('gameMsg').textContent = '⚠️ ' + m; });
   </script>
 </body>
 </html>
