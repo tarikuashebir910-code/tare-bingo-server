@@ -22,6 +22,7 @@
     .cell { background:#0f172a; border:1px solid #334155; border-radius:6px; padding:10px 0; text-align:center; font-weight:700; }
     .cell.hit { background:#16a34a; color:#fff; }
     .msg { color:#fde047; font-size:13px; min-height:18px; }
+    .winner-banner { background:#14532d; border:1px solid #22c55e; color:#dcfce7; border-radius:10px; padding:10px 12px; margin-top:10px; font-size:13px; }
     .hist { font-size:12px; color:#cbd5e1; max-height:140px; overflow:auto; }
   </style>
 </head>
@@ -29,9 +30,12 @@
   <div class="card row">
     <div>
       <div id="userName" style="font-weight:700;">Player</div>
-      <div style="font-size:12px;color:#94a3b8;">ባላንስ: <strong id="balance">0.00</strong> Birr</div>
+      <div style="font-size:12px;color:#94a3b8;">
+        📱 <span id="userPhone">ያልተጋራ</span> | ባላንስ: <strong id="balance">0.00</strong> Birr
+      </div>
     </div>
     <div class="row">
+      <button class="secondary" onclick="sharePhoneNow()">📱 Phone</button>
       <button class="secondary" onclick="toggleDep()">💰 ዲፖዚት</button>
       <button class="secondary" onclick="toggleWd()">💸 ወጪ</button>
     </div>
@@ -68,6 +72,7 @@
     <div style="margin-top:8px;font-size:13px;">
       Pot: <strong id="totalPot">0</strong> | Prize: <strong id="prizePool">0</strong> | Last Call: <strong id="lastCall">-</strong>
     </div>
+    <div class="winner-banner" id="winnerBanner" style="display:none;"></div>
     <div class="msg" id="gameMsg"></div>
   </div>
 
@@ -95,6 +100,13 @@
     let currentRoom = null;
     let myId = null;
     let myName = 'Player';
+    let myPhone = '';
+
+    function formatUserName(u) {
+      if (!u) return 'Player';
+      if (u.username) return '@' + String(u.username).replace(/^@/, '');
+      return [u.first_name, u.last_name].filter(Boolean).join(' ').trim() || 'Player';
+    }
 
     function getUser() {
       const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
@@ -114,7 +126,31 @@
 
     const userObj = getUser();
     myId = String(userObj.id);
-    myName = userObj.username || userObj.first_name || 'Player';
+    myName = formatUserName(userObj);
+
+    function sharePhoneNow() {
+      if (tg && typeof tg.requestContact === 'function') {
+        tg.requestContact((ok, ev) => {
+          const phone = ev && ev.responseUnsafe && ev.responseUnsafe.contact && ev.responseUnsafe.contact.phone_number;
+          if (ok && phone) {
+            fetch('/api/phone', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ userId: myId, name: myName, phone })
+            }).catch(() => {});
+          }
+        });
+      } else {
+        document.getElementById('gameMsg').textContent = 'ስልክዎን ለማጋራት በቴሌግራም ቦት ላይ /start ብለው "Share Your Phone Number" ይጫኑ።';
+      }
+    }
+
+    function renderWinner(w) {
+      const el = document.getElementById('winnerBanner');
+      if (!w || !w.name) { el.style.display = 'none'; return; }
+      el.style.display = 'block';
+      el.innerHTML = `🏆 አሸናፊ (Round #${w.roundId || ''}): <strong>${w.name}</strong> — ካርቴላ #${w.cardNum} (${w.pattern}) | ሽልማት: <strong>${Number(w.prize || 0).toFixed(2)} Birr</strong>`;
+    }
 
     function toggleDep() {
       const el = document.getElementById('depBox');
@@ -125,6 +161,7 @@
       const el = document.getElementById('wdBox');
       el.style.display = el.style.display === 'none' ? 'block' : 'none';
       document.getElementById('depBox').style.display = 'none';
+      if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
     }
 
     function renderDeposits(list) {
@@ -152,7 +189,7 @@
 
     async function submitWithdraw() {
       const amount = Number(document.getElementById('wdAmount').value);
-      const phone = document.getElementById('wdPhone').value.trim();
+      const phone = document.getElementById('wdPhone').value.trim() || myPhone;
       const msg = document.getElementById('wdMsg');
       msg.textContent = 'በመላክ ላይ...';
       const r = await fetch('/api/withdraw', {
@@ -178,6 +215,7 @@
       document.getElementById('prizePool').textContent = room.prizePool;
       const last = room.calledNumbers && room.calledNumbers.length ? room.calledNumbers[room.calledNumbers.length - 1] : '-';
       document.getElementById('lastCall').textContent = last;
+      renderWinner(room.winningCard || room.lastWinner);
 
       const grid = document.getElementById('grid600');
       grid.innerHTML = '';
@@ -212,8 +250,12 @@
       joinStake(currentStake);
     });
     socket.on('user_data', (u) => {
-      document.getElementById('userName').textContent = `${u.name} (${u.id})`;
+      myName = u.name || myName;
+      myPhone = u.phone || '';
+      document.getElementById('userName').textContent = `${myName} (${u.id})`;
+      document.getElementById('userPhone').textContent = myPhone || 'ያልተጋራ';
       document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
+      if (myPhone && !document.getElementById('wdPhone').value) document.getElementById('wdPhone').value = myPhone;
       if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
       renderDeposits(u.deposits || []);
     });
@@ -221,10 +263,11 @@
       document.getElementById('balance').textContent = Number(bal || 0).toFixed(2);
       document.getElementById('gameMsg').textContent = '✅ ባላንስ ተዘምኗል!';
     });
-    socket.on('deposits_update', (list) => {
-      renderDeposits(list);
-    });
+    socket.on('deposits_update', (list) => { renderDeposits(list); });
     socket.on('room_state', renderRoom);
+    socket.on('winner_announced', ({ stake, winner }) => {
+      if (stake === currentStake) renderWinner(winner);
+    });
     socket.on('countdown', ({ stake, countdown }) => {
       if (stake === currentStake) document.getElementById('countdown').textContent = countdown;
     });
