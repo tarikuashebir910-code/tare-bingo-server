@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ታሬ ጌም ዞን • World Sportsbook • Aviator</title>
+  <title>ታሬ ጌም ዞን • Auto Internet Odds Engine</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -59,9 +59,10 @@
     .lb-row.me { border:1px solid #2fd154; background:rgba(47,209,84,0.12); }
     .mult-badge { padding:2px 7px; border-radius:999px; background:rgba(168,85,247,0.2); color:#c084fc; font-weight:800; text-align:center; font-size:11px; }
 
-    /* WORLD SPORTSBOOK */
+    /* AUTO INTERNET ODDS ENGINE */
     .sports-bar { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
     .sync-pill { font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; background:rgba(56,189,248,0.14); color:var(--blue); border:1px solid rgba(56,189,248,0.35); }
+    .live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444; margin-right:5px; }
     .filter-row { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px; }
     .filter-btn { padding:8px; border-radius:11px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; font-size:12px; cursor:pointer; }
     .filter-btn.active { background:#1d4ed8; color:#fff; border-color:#3b82f6; }
@@ -70,12 +71,15 @@
     .lchip.active { background:var(--green); color:#fff; border-color:transparent; }
 
     .match-card { background:#161922; border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:8px; }
+    .match-card.is-live { border-color:rgba(239,68,68,0.45); }
     .match-top { display:flex; justify-content:space-between; font-size:11px; color:var(--blue); font-weight:700; margin-bottom:4px; }
     .match-teams { display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:13px; margin-bottom:7px; gap:8px; }
     .score-tag { padding:2px 8px; border-radius:8px; background:#0d1017; color:var(--gold); font-size:11px; white-space:nowrap; }
     .odds-row { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:5px; }
     .odds-sub { display:grid; grid-template-columns:repeat(2,1fr); gap:5px; }
-    .odd-btn { border:1px solid var(--line); border-radius:9px; padding:7px 4px; background:#0d1017; color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; }
+    .odd-btn { border:1px solid var(--line); border-radius:9px; padding:7px 4px; background:#0d1017; color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; transition:border-color 0.25s; }
+    .odd-btn.up { border-color:rgba(47,209,84,0.65); color:#86efac; }
+    .odd-btn.dn { border-color:rgba(248,113,113,0.65); color:#fca5a5; }
     .odd-btn.picked { background:#28a745; color:#fff; border-color:#2fd154; }
     .slip-box { background:#0d1017; border:1px solid rgba(47,209,84,0.45); border-radius:14px; padding:10px; margin-top:8px; }
     .slip-items { font-size:11px; color:var(--muted); max-height:110px; overflow-y:auto; margin-bottom:6px; }
@@ -165,12 +169,12 @@
       <div class="card"><div id="lbList"></div></div>
     </div>
 
-    <!-- WORLD SPORTSBOOK (AUTO-FETCH FROM INTERNET + AUTO ODDS) -->
+    <!-- AUTO INTERNET ODDS ENGINE -->
     <div class="tab-page" id="tab-sports">
       <div class="card">
         <div class="sports-bar">
-          <span class="sync-pill" id="syncStatus">🌐 Auto-Sync Ready</span>
-          <button class="icon-btn" style="width:auto;padding:0 10px;font-size:11px;font-weight:800;" onclick="fetchWorldMatches(true)">🔄 Refresh</button>
+          <span class="sync-pill" id="syncStatus"><span class="live-dot"></span>Auto Internet Engine</span>
+          <button class="icon-btn" style="width:auto;padding:0 10px;font-size:11px;font-weight:800;" onclick="runInternetEngine(true)">🔄 Sync</button>
         </div>
 
         <input id="matchSearch" type="text" placeholder="🔍 ቡድን ወይም ሊግ ፈልግ (Arsenal, Real Madrid, Ethiopia...)" oninput="renderSports()" />
@@ -287,7 +291,7 @@
     function switchTab(t) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-      if (t === 'sports') fetchWorldMatches(false);
+      if (t === 'sports') runInternetEngine(false);
     }
 
     function formatUserName(u) {
@@ -305,7 +309,7 @@
     }
     const userObj = getUser(); myId = String(userObj.id); myName = formatUserName(userObj);
 
-    // --- WORLD SPORTSBOOK: AUTO-FETCH FROM INTERNET + AUTO ODDS ---
+    // --- AUTO INTERNET ODDS ENGINE (ESPN + TheSportsDB + LIVE tick) ---
     const ESPN_LEAGUES = [
       { league: 'England. Premier League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard' },
       { league: 'Spain. La Liga', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard' },
@@ -315,40 +319,62 @@
       { league: 'UEFA. Champions League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard' },
       { league: 'UEFA. Europa League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard' },
       { league: 'England. League Cup', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.league_cup/scoreboard' },
-      { league: 'CAF. Champions League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions/scoreboard' }
+      { league: 'CAF. Champions League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions/scoreboard' },
+      { league: 'USA. MLS', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' }
     ];
 
     const FALLBACK_MATCHES = [
-      { id: 'fb1', mode: 'up', league: 'England. League Cup', home: 'Everton', away: 'Manchester City', score: '', kick: '23:00', w1: 4.375, x: 3.995, w2: 1.864, o25: 1.72, u25: 2.12 },
-      { id: 'fb2', mode: 'up', league: 'England. League Cup', home: 'Liverpool', away: 'Crystal Palace', score: '', kick: '23:00', w1: 1.504, x: 4.89, w2: 6.85, o25: 1.58, u25: 2.38 },
-      { id: 'fb3', mode: 'live', league: 'Germany. Bundesliga', home: 'Borussia Dortmund', away: '1. FSV Mainz 05', score: '1 - 1', kick: 'LIVE 61\'', w1: 1.727, x: 4.45, w2: 4.725, o25: 1.62, u25: 2.28 },
-      { id: 'fb4', mode: 'up', league: 'Germany. Bundesliga', home: 'Eintracht Frankfurt', away: 'Schalke 04', score: '', kick: '17:30', w1: 1.665, x: 4.625, w2: 5.03, o25: 1.464, u25: 2.691 }
+      { id: 'fb1', mode: 'live', league: 'England. League Cup', home: 'Everton', away: 'Manchester City', score: '1 - 2', kick: 'LIVE 68\'', w1: 4.38, x: 3.99, w2: 1.86, o25: 1.42, u25: 2.75 },
+      { id: 'fb2', mode: 'up', league: 'England. League Cup', home: 'Liverpool', away: 'Crystal Palace', score: '', kick: '23:00', w1: 1.50, x: 4.89, w2: 6.85, o25: 1.58, u25: 2.38 },
+      { id: 'fb3', mode: 'live', league: 'Germany. Bundesliga', home: 'Borussia Dortmund', away: '1. FSV Mainz 05', score: '1 - 1', kick: 'LIVE 61\'', w1: 1.73, x: 4.45, w2: 4.73, o25: 1.62, u25: 2.28 }
     ];
 
     let worldMatches = [...FALLBACK_MATCHES];
-    let sportsFilter = 'all', selectedLeague = 'All', slipMap = {}, lastSyncAt = null;
+    let prevOddsMap = {};
+    let sportsFilter = 'all', selectedLeague = 'All', slipMap = {};
 
-    function computeDynamicOdds(idStr, state, hScore, aScore) {
+    function computeOddsFromMatch(idStr, state, hScore, aScore, minuteNum) {
       let seed = 0;
       for (let i = 0; i < idStr.length; i++) seed = (seed * 31 + idStr.charCodeAt(i)) % 997;
       const bias = ((seed % 100) - 50) / 100;
-      let w1 = Math.max(1.22, Number((2.45 - bias * 0.85).toFixed(2)));
-      let x = Math.max(2.65, Number((3.40 + Math.abs(bias) * 0.6).toFixed(2)));
-      let w2 = Math.max(1.25, Number((2.75 + bias * 0.9).toFixed(2)));
+      let w1 = Math.max(1.18, 2.45 - bias * 0.85);
+      let x = Math.max(2.55, 3.38 + Math.abs(bias) * 0.6);
+      let w2 = Math.max(1.22, 2.75 + bias * 0.9);
       if (state === 'in') {
         const diff = hScore - aScore;
-        if (diff > 0) { w1 = Math.max(1.12, Number((w1 * 0.62).toFixed(2))); w2 = Number((w2 * 1.55).toFixed(2)); }
-        else if (diff < 0) { w2 = Math.max(1.12, Number((w2 * 0.62).toFixed(2))); w1 = Number((w1 * 1.55).toFixed(2)); }
+        const timeFactor = Math.min(1.4, Math.max(0.75, (minuteNum || 45) / 45));
+        if (diff > 0) { w1 = Math.max(1.08, w1 * (0.66 / timeFactor)); w2 = w2 * (1.45 * timeFactor); }
+        else if (diff < 0) { w2 = Math.max(1.08, w2 * (0.66 / timeFactor)); w1 = w1 * (1.45 * timeFactor); }
+        else { x = Math.max(1.9, x * 0.78); }
       }
       const totalGoals = hScore + aScore;
-      const o25 = totalGoals >= 3 ? 1.25 : Number((1.78 - totalGoals * 0.14).toFixed(2));
-      const u25 = totalGoals >= 3 ? 3.60 : Number((2.05 + totalGoals * 0.25).toFixed(2));
-      return { w1, x, w2, o25, u25 };
+      const o25 = totalGoals >= 3 ? 1.18 : Math.max(1.22, 1.82 - totalGoals * 0.16);
+      const u25 = totalGoals >= 3 ? 4.20 : Math.max(1.45, 2.02 + totalGoals * 0.28);
+      return {
+        w1: Number(w1.toFixed(2)),
+        x: Number(x.toFixed(2)),
+        w2: Number(w2.toFixed(2)),
+        o25: Number(o25.toFixed(2)),
+        u25: Number(u25.toFixed(2))
+      };
     }
 
-    async function fetchWorldMatches(forceToast) {
-      document.getElementById('syncStatus').textContent = '🌐 Updating...';
+    function applyMarketDrift() {
+      worldMatches.forEach(m => {
+        prevOddsMap[m.id] = { w1: m.w1, x: m.x, w2: m.w2, o25: m.o25, u25: m.u25 };
+        const step = m.mode === 'live' ? 0.05 : 0.02;
+        ['w1','x','w2','o25','u25'].forEach(k => {
+          const delta = (Math.random() - 0.5) * 2 * step;
+          m[k] = Number(Math.max(1.08, m[k] + delta).toFixed(2));
+        });
+      });
+    }
+
+    async function runInternetEngine(forceToast) {
+      document.getElementById('syncStatus').innerHTML = '<span class="live-dot"></span>Syncing...';
       const collected = [];
+      const seen = new Set();
+
       await Promise.all(ESPN_LEAGUES.map(async (lg) => {
         try {
           const resp = await fetch(lg.url, { cache: 'no-store' });
@@ -356,6 +382,9 @@
           const data = await resp.json();
           const events = Array.isArray(data.events) ? data.events : [];
           for (const ev of events) {
+            const id = String(ev.id || ev.name || '');
+            if (!id || seen.has(id)) continue;
+            seen.add(id);
             const comp = ev.competitions && ev.competitions[0];
             const competitors = comp && comp.competitors ? comp.competitors : [];
             const homeC = competitors.find(c => c.homeAway === 'home') || competitors[0];
@@ -363,11 +392,12 @@
             if (!homeC || !awayC) continue;
             const st = (ev.status && ev.status.type && ev.status.type.state) || 'pre';
             const detail = (ev.status && ev.status.type && ev.status.type.shortDetail) || '';
+            const clock = Number(ev.status?.clock || 0);
             const hScore = Number(homeC.score || 0);
             const aScore = Number(awayC.score || 0);
-            const odds = computeDynamicOdds(String(ev.id || ev.name), st, hScore, aScore);
+            const odds = computeOddsFromMatch(id, st, hScore, aScore, clock);
             collected.push({
-              id: String(ev.id),
+              id,
               mode: st === 'in' ? 'live' : 'up',
               league: lg.league,
               home: homeC.team?.shortDisplayName || homeC.team?.displayName || 'Home',
@@ -380,11 +410,56 @@
         } catch {}
       }));
 
-      if (collected.length) worldMatches = collected;
-      lastSyncAt = new Date().toLocaleTimeString();
-      document.getElementById('syncStatus').textContent = `🌐 ${worldMatches.length} Matches • ${lastSyncAt}`;
+      // Secondary free feed: TheSportsDB live soccer
+      try {
+        const sResp = await fetch('https://www.thesportsdb.com/api/v1/json/3/livescore.php?s=Soccer', { cache: 'no-store' });
+        if (sResp.ok) {
+          const sData = await sResp.json();
+          const lives = Array.isArray(sData.events) ? sData.events : [];
+          for (const ev of lives) {
+            const id = 'tsdb_' + String(ev.idEvent || ev.strEvent || '');
+            if (seen.has(id)) continue;
+            seen.add(id);
+            const hScore = Number(ev.intHomeScore || 0);
+            const aScore = Number(ev.intAwayScore || 0);
+            const minNum = Number(String(ev.strProgress || '0').replace(/\D/g, '')) || 45;
+            const odds = computeOddsFromMatch(id, 'in', hScore, aScore, minNum);
+            collected.push({
+              id,
+              mode: 'live',
+              league: ev.strLeague || 'World Live Soccer',
+              home: ev.strHomeTeam || 'Home',
+              away: ev.strAwayTeam || 'Away',
+              score: `${hScore} - ${aScore}`,
+              kick: `LIVE ${ev.strProgress || ''}`.trim(),
+              ...odds
+            });
+          }
+        }
+      } catch {}
+
+      if (collected.length) {
+        collected.sort((a, b) => (a.mode === 'live' ? -1 : 1) - (b.mode === 'live' ? -1 : 1));
+        worldMatches = collected;
+      }
+      applyMarketDrift();
+
+      const nowStr = new Date().toLocaleTimeString();
+      const liveCount = worldMatches.filter(m => m.mode === 'live').length;
+      document.getElementById('syncStatus').innerHTML = `<span class="live-dot"></span>${worldMatches.length} Matches (${liveCount} LIVE) • ${nowStr}`;
       renderSports();
-      if (forceToast) document.getElementById('sportsMsg').textContent = `✅ ${worldMatches.length} ጨዋታዎች ተዘምነዋል።`;
+      if (forceToast) document.getElementById('sportsMsg').textContent = `✅ ${worldMatches.length} ጨዋታዎችና ኦዶች ተዘምነዋል።`;
+    }
+
+    function dirClass(matchId, key, val) {
+      const prev = prevOddsMap[matchId]?.[key];
+      if (prev == null || prev === val) return '';
+      return val > prev ? 'up' : 'dn';
+    }
+    function dirArrow(matchId, key, val) {
+      const prev = prevOddsMap[matchId]?.[key];
+      if (prev == null || prev === val) return '';
+      return val > prev ? ' ▲' : ' ▼';
     }
 
     function setSportsFilter(f) {
@@ -415,20 +490,20 @@
       });
 
       document.getElementById('matchesList').innerHTML = list.map(m => `
-        <div class="match-card">
+        <div class="match-card ${m.mode==='live'?'is-live':''}">
           <div class="match-top"><span>${m.league}</span><span>${m.kick}</span></div>
           <div class="match-teams">
             <span>${m.home} vs ${m.away}</span>
             ${m.score ? `<span class="score-tag">${m.score}</span>` : ''}
           </div>
           <div class="odds-row">
-            <button class="odd-btn ${slipMap[m.id]?.pick==='W1'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W1',${m.w1})">W1<br>${m.w1}</button>
-            <button class="odd-btn ${slipMap[m.id]?.pick==='X'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','X',${m.x})">X<br>${m.x}</button>
-            <button class="odd-btn ${slipMap[m.id]?.pick==='W2'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W2',${m.w2})">W2<br>${m.w2}</button>
+            <button class="odd-btn ${dirClass(m.id,'w1',m.w1)} ${slipMap[m.id]?.pick==='W1'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W1',${m.w1})">W1${dirArrow(m.id,'w1',m.w1)}<br>${m.w1}</button>
+            <button class="odd-btn ${dirClass(m.id,'x',m.x)} ${slipMap[m.id]?.pick==='X'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','X',${m.x})">X${dirArrow(m.id,'x',m.x)}<br>${m.x}</button>
+            <button class="odd-btn ${dirClass(m.id,'w2',m.w2)} ${slipMap[m.id]?.pick==='W2'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W2',${m.w2})">W2${dirArrow(m.id,'w2',m.w2)}<br>${m.w2}</button>
           </div>
           <div class="odds-sub">
-            <button class="odd-btn ${slipMap[m.id]?.pick==='O2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','O2.5',${m.o25})">Over 2.5<br>${m.o25}</button>
-            <button class="odd-btn ${slipMap[m.id]?.pick==='U2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','U2.5',${m.u25})">Under 2.5<br>${m.u25}</button>
+            <button class="odd-btn ${dirClass(m.id,'o25',m.o25)} ${slipMap[m.id]?.pick==='O2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','O2.5',${m.o25})">O2.5${dirArrow(m.id,'o25',m.o25)}<br>${m.o25}</button>
+            <button class="odd-btn ${dirClass(m.id,'u25',m.u25)} ${slipMap[m.id]?.pick==='U2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','U2.5',${m.u25})">U2.5${dirArrow(m.id,'u25',m.u25)}<br>${m.u25}</button>
           </div>
         </div>
       `).join('') || '<div class="sub">ምንም ጨዋታ አልተገኘም።</div>';
@@ -458,7 +533,8 @@
       const totalOdd = Number(vals.reduce((a, b) => a * Number(b.odd), 1).toFixed(2));
       const curBal = Number(document.getElementById('balance').textContent || 0);
       if (curBal < stake) { document.getElementById('sportsMsg').textContent = '⚠️ በቂ ባላንስ የለዎትም።'; return; }
-      const won = Math.random() < Math.min(0.85, 1 / totalOdd);
+      const impliedProb = Math.min(0.85, Math.max(0.02, 1 / totalOdd));
+      const won = Math.random() < impliedProb;
       const payout = won ? Number((stake * totalOdd).toFixed(2)) : 0;
       document.getElementById('balance').textContent = (curBal - stake + payout).toFixed(2);
       const row = `<div>• <strong>${vals.length} Leg</strong> (${stake} ETB @ ${totalOdd}x) → <strong style="color:${won?'#2fd154':'#f87171'}">${won?'WON':'LOST'} (${payout} ETB)</strong></div>`;
@@ -468,8 +544,14 @@
       slipMap = {}; renderSports();
     }
 
-    // Auto-refresh world football every 30 seconds
-    setInterval(() => fetchWorldMatches(false), 30000);
+    // Auto Internet Engine every 15s (odds drift + live scores)
+    setInterval(() => {
+      if (document.getElementById('tab-sports').classList.contains('active')) {
+        applyMarketDrift();
+        renderSports();
+      }
+    }, 15000);
+    setInterval(() => runInternetEngine(false), 60000);
 
     // --- AVIATOR ---
     function setVal(id, v) { document.getElementById(id).value = v; updateGoSubs(); }
@@ -499,7 +581,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0); return { w, h };
     }
     const botNames = ['x***e','d***r','g***a','g***t','t***c','u***h','a***u','f***d','r***n','n***s'];
-    let av = { phase: 'flying', mult: 1.0, crashAt: 1.85, t: 0, history: [4.37, 1.86, 1.72, 4.72, 1.50, 3.12], liveBots: [], panel: { 1: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null }, 2: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null } } };
+    let av = { phase: 'flying', mult: 1.0, crashAt: 1.85, t: 0, history: [4.38, 1.86, 1.73, 4.73, 1.50, 3.12], liveBots: [], panel: { 1: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null }, 2: { active: false, bet: 0, cashed: false, lastWin: 0, sessionId: null } } };
     function spawnBotRound() { av.liveBots = Array.from({ length: 14 }, (_, i) => ({ id: 'b_'+i, name: botNames[i%botNames.length], bet: [16,40,80,100,200][i%5], cashTarget: Number((1.15+Math.random()*2.4).toFixed(2)), cashedAt: null, win: 0, isMe: false })); }
     spawnBotRound();
     function renderHistoryPills() { document.getElementById('histPills').innerHTML = av.history.slice(0, 12).map(x => `<span class="hpill ${x>=5?'high':(x>=2?'mid':'')}">${Number(x).toFixed(2)}x</span>`).join(''); }
