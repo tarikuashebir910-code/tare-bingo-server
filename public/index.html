@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ታሬ ጌም ዞን • Auto Internet Odds Engine</title>
+  <title>ታሬ ጌም ዞን • Tare Game Zone</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="/socket.io/socket.io.js"></script>
   <style>
@@ -32,10 +32,10 @@
     .wrap { max-width:580px; margin:0 auto; position:relative; z-index:1; }
 
     .header { display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--surface); border:1px solid var(--line); border-radius:15px; padding:10px 12px; margin-bottom:8px; }
-    .brand-title { font-weight:900; font-size:16px; color:#ff1e42; }
+    .brand-title { font-weight:900; font-size:15px; color:#ff1e42; }
     .sub { font-size:11px; color:var(--muted); }
     .bal { color:#2fd154; font-weight:900; font-size:13px; white-space:nowrap; }
-    .icon-btn { width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); cursor:pointer; }
+    .icon-btn { height:34px; padding:0 9px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; font-size:11px; cursor:pointer; }
     .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:11px; margin-bottom:8px; }
 
     .hist-pills { display:flex; gap:5px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none; }
@@ -59,30 +59,9 @@
     .lb-row.me { border:1px solid #2fd154; background:rgba(47,209,84,0.12); }
     .mult-badge { padding:2px 7px; border-radius:999px; background:rgba(168,85,247,0.2); color:#c084fc; font-weight:800; text-align:center; font-size:11px; }
 
-    /* AUTO INTERNET ODDS ENGINE */
-    .sports-bar { display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap; }
-    .sync-pill { font-size:11px; font-weight:800; padding:4px 9px; border-radius:999px; background:rgba(56,189,248,0.14); color:var(--blue); border:1px solid rgba(56,189,248,0.35); }
-    .live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#ef4444; margin-right:5px; }
-    .filter-row { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px; }
-    .filter-btn { padding:8px; border-radius:11px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; font-size:12px; cursor:pointer; }
-    .filter-btn.active { background:#1d4ed8; color:#fff; border-color:#3b82f6; }
-    .league-chips { display:flex; gap:6px; overflow-x:auto; padding-bottom:6px; margin-bottom:8px; scrollbar-width:none; }
-    .lchip { padding:5px 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-size:11px; font-weight:800; white-space:nowrap; cursor:pointer; }
-    .lchip.active { background:var(--green); color:#fff; border-color:transparent; }
-
-    .match-card { background:#161922; border:1px solid rgba(255,255,255,0.14); border-radius:14px; padding:10px; margin-bottom:8px; color:#f8fafc; }
-    .match-card.is-live { border-color:rgba(239,68,68,0.55); }
-    .match-top { display:flex; justify-content:space-between; font-size:11px; color:#38bdf8; font-weight:700; margin-bottom:4px; }
-    .match-teams { display:flex; justify-content:space-between; align-items:center; font-weight:900; font-size:13px; margin-bottom:7px; gap:8px; color:#ffffff; }
-    .score-tag { padding:2px 8px; border-radius:8px; background:#0d1017; color:#facc15; font-size:11px; white-space:nowrap; }
-    .odds-row { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; margin-bottom:5px; }
-    .odds-sub { display:grid; grid-template-columns:repeat(2,1fr); gap:5px; }
-    .odd-btn { border:1px solid rgba(255,255,255,0.14); border-radius:9px; padding:7px 4px; background:#0d1017; color:#f8fafc; font-size:11px; font-weight:800; cursor:pointer; }
-    .odd-btn.up { border-color:rgba(47,209,84,0.65); color:#86efac; }
-    .odd-btn.dn { border-color:rgba(248,113,113,0.65); color:#fca5a5; }
-    .odd-btn.picked { background:#28a745; color:#fff; border-color:#2fd154; }
-    .slip-box { background:#0d1017; border:1px solid rgba(47,209,84,0.45); border-radius:14px; padding:10px; margin-top:8px; color:#f8fafc; }
-    .slip-items { font-size:11px; color:#cbd5e1; max-height:110px; overflow-y:auto; margin-bottom:6px; }
+    /* SPORTS UNDER CONSTRUCTION */
+    .construction-box { text-align:center; padding:34px 16px; border-radius:16px; background:rgba(250,204,21,0.08); border:1px dashed rgba(250,204,21,0.45); }
+    .construction-box h3 { margin:8px 0 6px; color:var(--gold); font-size:18px; }
 
     /* 4P DICE */
     .dice-stage { width:100%; height:180px; border-radius:14px; overflow:hidden; margin-bottom:8px; }
@@ -91,26 +70,27 @@
     .seat-card { background:#161922; border:1px solid var(--line); border-radius:12px; padding:8px; color:#f8fafc; }
     .seat-card.winner { border-color:#2fd154; background:rgba(47,209,84,0.12); }
 
-    /* BINGO (Page 1 & Page 2 restored) */
+    /* BINGO */
     .bingo-subnav { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:8px; }
-    .bsub-btn { padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; font-size:12px; cursor:pointer; }
+    .bsub-btn { padding:9px; border-radius:11px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; font-size:12px; cursor:pointer; }
     .bsub-btn.active { background:var(--green); color:#fff; border-color:transparent; }
     .bpage { display:none; }
     .bpage.active { display:block; }
     .caller-top { display:flex; align-items:center; gap:10px; }
-    .ball { width:56px; height:56px; border-radius:50%; display:grid; place-items:center; font-weight:900; background:radial-gradient(circle at 30% 25%,#38bdf8,#0284c7); color:#fff; }
+    .ball { width:58px; height:58px; border-radius:50%; display:grid; place-items:center; font-weight:900; font-size:17px; background:radial-gradient(circle at 30% 25%,#38bdf8,#0284c7); color:#fff; }
     .chips { flex:1; display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
     .chip { background:var(--surface2); border-radius:10px; padding:6px; text-align:center; }
     .chip small { display:block; font-size:10px; color:var(--muted); }
     .stakes { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
     .stake-btn { padding:9px 4px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:800; cursor:pointer; }
     .stake-btn.active { background:var(--green); color:#fff; }
-    .grid600 { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; max-height:210px; overflow-y:auto; }
-    .cbtn { padding:6px 2px; font-size:11px; border-radius:7px; border:1px solid var(--line); background:var(--surface2); color:var(--text); cursor:pointer; }
+    .bingo-toolbar { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+    .grid600 { display:grid; grid-template-columns:repeat(10,1fr); gap:4px; max-height:220px; overflow-y:auto; }
+    .cbtn { padding:7px 2px; font-size:11px; border-radius:7px; border:1px solid var(--line); background:var(--surface2); color:var(--text); font-weight:700; cursor:pointer; }
     .cbtn.taken { background:rgba(225,29,72,0.25); color:#fda4af; }
     .cbtn.mine { background:var(--green); color:#fff; }
-    .board { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; max-width:265px; margin:6px auto; }
-    .cell { padding:8px 0; text-align:center; border-radius:8px; font-weight:800; background:var(--surface2); }
+    .board { display:grid; grid-template-columns:repeat(5,1fr); gap:5px; max-width:270px; margin:6px auto; }
+    .cell { padding:9px 0; text-align:center; border-radius:8px; font-weight:800; background:var(--surface2); }
     .cell.hit { background:var(--green); color:#fff; }
     .called-balls { display:flex; flex-wrap:wrap; gap:5px; max-height:130px; overflow-y:auto; }
     .cball { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:11px; font-weight:800; background:var(--surface2); border:1px solid var(--line); }
@@ -118,7 +98,7 @@
     input { width:100%; padding:10px; border-radius:10px; border:1px solid var(--line); background:var(--surface2); color:var(--text); margin-bottom:7px; }
     .btn { width:100%; padding:11px; border-radius:11px; border:0; font-weight:800; background:var(--green); color:#fff; cursor:pointer; }
     .msg { font-size:12px; color:var(--gold); min-height:16px; margin-top:6px; font-weight:700; }
-    .hist { font-size:12px; color:var(--muted); max-height:160px; overflow-y:auto; line-height:1.6; }
+    .hist { font-size:12px; color:var(--muted); max-height:170px; overflow-y:auto; line-height:1.65; }
     .winner-box { display:none; margin-top:8px; padding:8px 10px; border-radius:10px; background:rgba(250,204,21,0.15); color:#fef08a; font-size:12px; font-weight:800; }
 
     .tab-page { display:none; }
@@ -130,7 +110,7 @@
     }
     .nav-btn {
       background:var(--surface2); border:1px solid var(--line); color:var(--muted);
-      font-size:12px; font-weight:900; padding:10px 4px; border-radius:12px; cursor:pointer;
+      font-size:12px; font-weight:900; padding:11px 4px; border-radius:12px; cursor:pointer;
     }
     .nav-btn.active { background:rgba(47,209,84,0.18); color:#2fd154; border-color:#2fd154; }
   </style>
@@ -139,11 +119,12 @@
   <div class="wrap">
     <div class="header">
       <div>
-        <div class="brand-title">ታሬ ጌም ዞን <span style="font-size:11px;color:var(--muted);font-weight:700;">• <span id="userName">Player</span></span></div>
-        <div class="sub">📱 <span id="userPhone">ያልተጋራ</span> • Round #<span id="roundId">1</span></div>
+        <div class="brand-title" id="brandTitle">ታሬ ጌም ዞን <span style="font-size:11px;color:var(--muted);font-weight:700;">• <span id="userName">Player</span></span></div>
+        <div class="sub">📱 <span id="userPhone">-</span> • <span id="lblRound">Round</span> #<span id="roundId">1</span> • <span id="syncBadge" style="color:#2fd154;">● Live</span></div>
       </div>
-      <div style="display:flex;gap:6px;align-items:center;">
+      <div style="display:flex;gap:5px;align-items:center;">
         <div class="bal"><span id="balance">0.00</span> ETB</div>
+        <button class="icon-btn" id="langBtn" onclick="toggleLang()">EN</button>
         <button class="icon-btn" id="themeBtn" onclick="toggleTheme()">☀️</button>
       </div>
     </div>
@@ -176,33 +157,15 @@
       <div class="card"><div id="lbList"></div></div>
     </div>
 
-    <!-- AUTO INTERNET ODDS ENGINE -->
+    <!-- SPORTS (TEMPORARILY CLOSED) -->
     <div class="tab-page" id="tab-sports">
       <div class="card">
-        <div class="sports-bar">
-          <span class="sync-pill" id="syncStatus"><span class="live-dot"></span>Auto Internet Engine</span>
-          <button class="icon-btn" style="width:auto;padding:0 10px;font-size:11px;font-weight:800;" onclick="runInternetEngine(true)">🔄 Sync</button>
-        </div>
-        <input id="matchSearch" type="text" placeholder="🔍 ቡድን ወይም ሊግ ፈልግ (Arsenal, Real Madrid, Ethiopia...)" oninput="renderSports()" />
-        <div class="filter-row">
-          <button class="filter-btn active" id="fltAll" onclick="setSportsFilter('all')">All (<span id="cntAll">0</span>)</button>
-          <button class="filter-btn" id="fltLive" onclick="setSportsFilter('live')">LIVE (<span id="cntLive">0</span>)</button>
-          <button class="filter-btn" id="fltUp" onclick="setSportsFilter('up')">Upcoming (<span id="cntUp">0</span>)</button>
-        </div>
-        <div class="league-chips" id="leagueChips"></div>
-        <div id="matchesList"></div>
-        <div class="slip-box">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;">
-            <span>Bet Slip (<strong id="slipCount">0</strong>)</span>
-            <span>Total Odd: <strong id="slipOdd" style="color:var(--gold);">1.00x</strong></span>
-          </div>
-          <div class="slip-items" id="slipItems">ምንም ምርጫ አልተመረጠም።</div>
-          <input id="slipStake" type="number" min="5" value="20" placeholder="መጠን (ETB)" />
-          <button class="btn" onclick="submitSportsBet()">⚽ ቤት አስገባ (በእድል)</button>
-          <div class="msg" id="sportsMsg"></div>
+        <div class="construction-box">
+          <div style="font-size:40px;">🚧</div>
+          <h3 id="sportsClosedTitle">ኳሱ ገና በመገንባት ላይ ነው</h3>
+          <div class="sub" id="sportsClosedDesc">ለጊዜው ተዘግቷል። በቅርቡ በአዲስ ጥራት ይመለሳል።</div>
         </div>
       </div>
-      <div class="card"><div class="hist" id="sportsSlipsHist">ምንም የቤት ታሪክ የለም</div></div>
     </div>
 
     <!-- 4P DICE -->
@@ -212,22 +175,22 @@
         <div class="seats-grid" id="diceSeats"></div>
         <input id="diceStake" type="number" min="5" value="20" />
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
-          <button class="btn" onclick="joinDiceGroup()">➕ ግሩፕ ግባ (Max 4)</button>
-          <button class="btn" style="background:#d97706;" onclick="rollDiceGroup()">🎲 ዳይስ አንከባልል</button>
+          <button class="btn" id="btnJoinDice" onclick="joinDiceGroup()">➕ ግሩፕ ግባ (Max 4)</button>
+          <button class="btn" id="btnRollDice" style="background:#d97706;" onclick="rollDiceGroup()">🎲 ዳይስ አንከባልል</button>
         </div>
         <div class="msg" id="diceMsg"></div>
       </div>
     </div>
 
-    <!-- BINGO (WITH PAGE 1 & PAGE 2) -->
+    <!-- BINGO -->
     <div class="tab-page" id="tab-bingo">
       <div class="card">
         <div class="caller-top">
           <div class="ball" id="lastCall">-</div>
           <div class="chips">
-            <div class="chip"><small>ሁኔታ</small><strong id="statusText">countdown</strong></div>
-            <div class="chip"><small>ሰዓት (+10s)</small><strong><span id="countdown">30</span>s</strong></div>
-            <div class="chip"><small>ሽልማት</small><strong id="prizePool">0</strong></div>
+            <div class="chip"><small id="lblStatus">ሁኔታ</small><strong id="statusText">countdown</strong></div>
+            <div class="chip"><small id="lblTimer">ሰዓት (+10s)</small><strong><span id="countdown">30</span>s</strong></div>
+            <div class="chip"><small id="lblPrize">ሽልማት</small><strong id="prizePool">0</strong></div>
           </div>
         </div>
         <div class="winner-box" id="winnerBanner"></div>
@@ -235,8 +198,8 @@
       </div>
 
       <div class="bingo-subnav">
-        <button class="bsub-btn active" id="bsub1" onclick="switchBingoPage(1)">ገፅ 1 • ካርቴላ ምርጫ (1-600)</button>
-        <button class="bsub-btn" id="bsub2" onclick="switchBingoPage(2)">ገፅ 2 • የእኔ ካርቴላ & ቁጥሮች</button>
+        <button class="bsub-btn active" id="bsub1" onclick="switchBingoPage(1)">ገፅ 1 • ካርቴላ (1-600)</button>
+        <button class="bsub-btn" id="bsub2" onclick="switchBingoPage(2)">ገፅ 2 • የእኔ ካርቴላ</button>
       </div>
 
       <div class="bpage active" id="bpage-1">
@@ -248,14 +211,18 @@
             <button class="stake-btn" data-stake="50" onclick="joinStake(50)">50</button>
             <button class="stake-btn" data-stake="100" onclick="joinStake(100)">100</button>
           </div>
-          <div class="sub" style="margin-top:7px;">Pot: <strong id="totalPot">0</strong> ETB</div>
+          <div class="bingo-toolbar">
+            <button class="btn" id="btnRandomCard" onclick="pickRandomCard()">🎲 በዕድል ካርቴላ ምረጥ</button>
+            <button class="btn" style="background:#2563eb;" id="btnGoMyCards" onclick="switchBingoPage(2)">📋 ካርቴላዬን እይ</button>
+          </div>
+          <div class="sub" style="margin-top:7px;">Pot: <strong id="totalPot">0</strong> ETB • <span id="lblMyCount">የተመረጡ</span>: <strong id="myCardCount">0</strong></div>
         </div>
         <div class="card"><div class="grid600" id="grid600"></div></div>
       </div>
 
       <div class="bpage" id="bpage-2">
         <div class="card">
-          <div class="sub" style="margin-bottom:6px;">🎯 የተጠሩ ቁጥሮች ታሪክ</div>
+          <div class="sub" style="margin-bottom:6px;" id="lblCalledHist">🎯 የተጠሩ ቁጥሮች ታሪክ</div>
           <div class="called-balls" id="calledHistory"></div>
         </div>
         <div class="card"><div id="myCards"></div></div>
@@ -265,17 +232,20 @@
     <!-- WALLET -->
     <div class="tab-page" id="tab-wallet">
       <div class="card">
-        <div class="sub" style="margin-bottom:6px;">💰 ዲፖዚት (<span id="depPhone">0973703656</span>)</div>
-        <input id="depAmount" type="number" min="5" placeholder="መጠን" />
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <div class="sub">💰 <span id="lblDep">ዲፖዚት</span> (<span id="depPhone">0973703656</span>)</div>
+          <button class="icon-btn" onclick="syncWalletNow(true)">🔄 Sync</button>
+        </div>
+        <input id="depAmount" type="number" min="5" placeholder="መጠን / Amount" />
         <input id="depSms" type="text" placeholder="SMS / Ref" />
-        <button class="btn" onclick="submitDeposit()">ዲፖዚት ላክ</button>
+        <button class="btn" id="btnDep" onclick="submitDeposit()">ዲፖዚት ላክ</button>
         <div class="msg" id="depMsg"></div>
       </div>
       <div class="card">
-        <div class="sub" style="margin-bottom:6px;">💸 ወጪ</div>
-        <input id="wdAmount" type="number" min="10" placeholder="መጠን" />
+        <div class="sub" style="margin-bottom:6px;" id="lblWd">💸 ወጪ</div>
+        <input id="wdAmount" type="number" min="10" placeholder="መጠን / Amount" />
         <input id="wdPhone" type="text" placeholder="09XXXXXXXX" />
-        <button class="btn" onclick="submitWithdraw()">ወጪ ጠይቅ</button>
+        <button class="btn" id="btnWd" onclick="submitWithdraw()">ወጪ ጠይቅ</button>
         <div class="msg" id="wdMsg"></div>
       </div>
       <div class="card"><div class="hist" id="depHistory">ምንም የለም</div></div>
@@ -284,9 +254,9 @@
 
   <nav class="bottom-nav">
     <button class="nav-btn active" data-tab="aviator" onclick="switchTab('aviator')">✈️ Aviator</button>
-    <button class="nav-btn" data-tab="sports" onclick="switchTab('sports')">⚽ ኳስ</button>
-    <button class="nav-btn" data-tab="dice" onclick="switchTab('dice')">🎲 4P Dice</button>
-    <button class="nav-btn" data-tab="bingo" onclick="switchTab('bingo')">🎯 ቢንጎ</button>
+    <button class="nav-btn" data-tab="sports" onclick="switchTab('sports')" id="navSports">⚽ ኳስ</button>
+    <button class="nav-btn" data-tab="dice" onclick="switchTab('dice')">🎲 Dice</button>
+    <button class="nav-btn" data-tab="bingo" onclick="switchTab('bingo')" id="navBingo">🎯 ቢንጎ</button>
     <button class="nav-btn" data-tab="wallet" onclick="switchTab('wallet')">💰 Wallet</button>
   </nav>
 
@@ -296,6 +266,56 @@
     if (tg) { tg.ready(); tg.expand(); }
     const socket = io();
     let currentStake = 5, currentRoom = null, myId = null, myName = 'Player', myPhone = '';
+    let lang = localStorage.getItem('tare_lang') || 'am';
+    let lastApprovedIds = new Set();
+
+    const I18N = {
+      am: {
+        brand: 'ታሬ ጌም ዞን', round: 'ዙር', status: 'ሁኔታ', timer: 'ሰዓት (+10s)', prize: 'ሽልማት',
+        bsub1: 'ገፅ 1 • ካርቴላ (1-600)', bsub2: 'ገፅ 2 • የእኔ ካርቴላ',
+        randCard: '🎲 በዕድል ካርቴላ ምረጥ', viewCards: '📋 ካርቴላዬን እይ', myCount: 'የተመረጡ',
+        calledHist: '🎯 የተጠሩ ቁጥሮች ታሪክ', dep: 'ዲፖዚት', sendDep: 'ዲፖዚት ላክ', wd: 'ወጪ', reqWd: 'ወጪ ጠይቅ',
+        sportsTitle: 'ኳሱ ገና በመገንባት ላይ ነው', sportsDesc: 'ለጊዜው ተዘግቷል። በቅርቡ በአዲስ ጥራት ይመለሳል።',
+        navSports: '⚽ ኳስ', navBingo: '🎯 ቢንጎ', joinDice: '➕ ግሩፕ ግባ (Max 4)', rollDice: '🎲 ዳይስ አንከባልል',
+        none: 'ምንም የለም', noCard: 'ገና ካርቴላ አልመረጡም።', langBtn: 'EN'
+      },
+      en: {
+        brand: 'Tare Game Zone', round: 'Round', status: 'Status', timer: 'Timer (+10s)', prize: 'Prize',
+        bsub1: 'Page 1 • Cartelas (1-600)', bsub2: 'Page 2 • My Cartelas',
+        randCard: '🎲 Quick Random Card', viewCards: '📋 View My Cards', myCount: 'Selected',
+        calledHist: '🎯 Called Numbers History', dep: 'Deposit', sendDep: 'Submit Deposit', wd: 'Withdraw', reqWd: 'Request Withdraw',
+        sportsTitle: 'Football is under construction', sportsDesc: 'Temporarily closed. Coming back soon.',
+        navSports: '⚽ Football', navBingo: '🎯 Bingo', joinDice: '➕ Join Group (Max 4)', rollDice: '🎲 Roll Dice',
+        none: 'No records yet', noCard: 'No cartela selected yet.', langBtn: 'አማ'
+      }
+    };
+
+    function applyLang() {
+      const t = I18N[lang] || I18N.am;
+      document.getElementById('brandTitle').firstChild.textContent = t.brand + ' ';
+      document.getElementById('lblRound').textContent = t.round;
+      document.getElementById('lblStatus').textContent = t.status;
+      document.getElementById('lblTimer').textContent = t.timer;
+      document.getElementById('lblPrize').textContent = t.prize;
+      document.getElementById('bsub1').textContent = t.bsub1;
+      document.getElementById('bsub2').textContent = t.bsub2;
+      document.getElementById('btnRandomCard').textContent = t.randCard;
+      document.getElementById('btnGoMyCards').textContent = t.viewCards;
+      document.getElementById('lblMyCount').textContent = t.myCount;
+      document.getElementById('lblCalledHist').textContent = t.calledHist;
+      document.getElementById('lblDep').textContent = t.dep;
+      document.getElementById('btnDep').textContent = t.sendDep;
+      document.getElementById('lblWd').textContent = t.wd;
+      document.getElementById('btnWd').textContent = t.reqWd;
+      document.getElementById('sportsClosedTitle').textContent = t.sportsTitle;
+      document.getElementById('sportsClosedDesc').textContent = t.sportsDesc;
+      document.getElementById('navSports').textContent = t.navSports;
+      document.getElementById('navBingo').textContent = t.navBingo;
+      document.getElementById('btnJoinDice').textContent = t.joinDice;
+      document.getElementById('btnRollDice').textContent = t.rollDice;
+      document.getElementById('langBtn').textContent = t.langBtn;
+    }
+    function toggleLang() { lang = lang === 'am' ? 'en' : 'am'; localStorage.setItem('tare_lang', lang); applyLang(); }
 
     function toggleTheme() {
       const cur = document.documentElement.getAttribute('data-theme') || 'dark';
@@ -309,7 +329,7 @@
     function switchTab(t) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-      if (t === 'sports') runInternetEngine(false);
+      if (t === 'wallet') syncWalletNow(false);
     }
     function switchBingoPage(p) {
       document.getElementById('bsub1').classList.toggle('active', p === 1);
@@ -332,253 +352,51 @@
       return { id: 'dev_' + devId, first_name: 'Player' };
     }
     const userObj = getUser(); myId = String(userObj.id); myName = formatUserName(userObj);
+    applyLang();
 
-    // --- AUTO INTERNET ODDS ENGINE (25+ World Leagues + TheSportsDB) ---
-    const ESPN_LEAGUES = [
-      { league: 'England. Premier League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard' },
-      { league: 'Spain. La Liga', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard' },
-      { league: 'Germany. Bundesliga', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ger.1/scoreboard' },
-      { league: 'Italy. Serie A', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard' },
-      { league: 'France. Ligue 1', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/fra.1/scoreboard' },
-      { league: 'UEFA. Champions League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard' },
-      { league: 'UEFA. Europa League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa/scoreboard' },
-      { league: 'UEFA. Conference League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa.conf/scoreboard' },
-      { league: 'England. League Cup', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.league_cup/scoreboard' },
-      { league: 'England. FA Cup', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.fa/scoreboard' },
-      { league: 'England. Championship', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.2/scoreboard' },
-      { league: 'Netherlands. Eredivisie', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ned.1/scoreboard' },
-      { league: 'Portugal. Primeira Liga', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/por.1/scoreboard' },
-      { league: 'Turkey. Super Lig', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard' },
-      { league: 'USA. MLS', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/usa.1/scoreboard' },
-      { league: 'Brazil. Serie A', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard' },
-      { league: 'Mexico. Liga MX', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/mex.1/scoreboard' },
-      { league: 'Japan. J1 League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/jpn.1/scoreboard' },
-      { league: 'Saudi. Pro League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/ksa.1/scoreboard' },
-      { league: 'CAF. Champions League', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/caf.champions/scoreboard' },
-      { league: 'CONMEBOL. Libertadores', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.libertadores/scoreboard' },
-      { league: 'International. Friendlies', url: 'https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.friendly/scoreboard' }
-    ];
-
-    const FALLBACK_MATCHES = [
-      { id: 'fb1', mode: 'live', league: 'England. League Cup', home: 'Everton', away: 'Manchester City', score: '1 - 2', kick: 'LIVE 68\'', w1: 4.375, x: 3.995, w2: 1.864, o25: 1.42, u25: 2.75 },
-      { id: 'fb2', mode: 'up', league: 'England. League Cup', home: 'Liverpool', away: 'Crystal Palace', score: '', kick: '23:00', w1: 1.504, x: 4.89, w2: 6.85, o25: 1.58, u25: 2.38 },
-      { id: 'fb3', mode: 'up', league: 'Germany. Bundesliga', home: 'Borussia Dortmund', away: '1. FSV Mainz 05', score: '', kick: '22:30', w1: 1.727, x: 4.45, w2: 4.725, o25: 1.62, u25: 2.28 }
-    ];
-
-    let worldMatches = [...FALLBACK_MATCHES];
-    let prevOddsMap = {};
-    let sportsFilter = 'all', selectedLeague = 'All', slipMap = {};
-
-    function computeOddsFromMatch(idStr, state, hScore, aScore, minuteNum) {
-      let seed = 0;
-      for (let i = 0; i < idStr.length; i++) seed = (seed * 31 + idStr.charCodeAt(i)) % 997;
-      const bias = ((seed % 100) - 50) / 100;
-      let w1 = Math.max(1.18, 2.45 - bias * 0.85);
-      let x = Math.max(2.55, 3.38 + Math.abs(bias) * 0.6);
-      let w2 = Math.max(1.22, 2.75 + bias * 0.9);
-      if (state === 'in') {
-        const diff = hScore - aScore;
-        const timeFactor = Math.min(1.4, Math.max(0.75, (minuteNum || 45) / 45));
-        if (diff > 0) { w1 = Math.max(1.08, w1 * (0.66 / timeFactor)); w2 = w2 * (1.45 * timeFactor); }
-        else if (diff < 0) { w2 = Math.max(1.08, w2 * (0.66 / timeFactor)); w1 = w1 * (1.45 * timeFactor); }
-        else { x = Math.max(1.9, x * 0.78); }
+    // --- FAST DEPOSIT & BALANCE SYNC (SOCKET + HTTP POLLING) ---
+    function applyUserPayload(u) {
+      if (!u) return;
+      myName = u.name || myName;
+      myPhone = u.phone || '';
+      document.getElementById('userName').textContent = `${myName} (${u.id || myId})`;
+      document.getElementById('userPhone').textContent = myPhone || '-';
+      if (typeof u.balance !== 'undefined') {
+        document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
       }
-      const totalGoals = hScore + aScore;
-      const o25 = totalGoals >= 3 ? 1.18 : Math.max(1.22, 1.82 - totalGoals * 0.16);
-      const u25 = totalGoals >= 3 ? 4.20 : Math.max(1.45, 2.02 + totalGoals * 0.28);
-      return { w1: Number(w1.toFixed(2)), x: Number(x.toFixed(2)), w2: Number(w2.toFixed(2)), o25: Number(o25.toFixed(2)), u25: Number(u25.toFixed(2)) };
-    }
-
-    function applyMarketDrift() {
-      worldMatches.forEach(m => {
-        prevOddsMap[m.id] = { w1: m.w1, x: m.x, w2: m.w2, o25: m.o25, u25: m.u25 };
-        const step = m.mode === 'live' ? 0.05 : 0.02;
-        ['w1','x','w2','o25','u25'].forEach(k => {
-          const delta = (Math.random() - 0.5) * 2 * step;
-          m[k] = Number(Math.max(1.08, m[k] + delta).toFixed(2));
-        });
+      if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
+      const deps = Array.isArray(u.deposits) ? u.deposits : [];
+      deps.forEach(d => {
+        const st = String(d.status || '').toLowerCase();
+        if ((st === 'approved' || st === 'confirmed' || st === 'completed') && !lastApprovedIds.has(d.id)) {
+          lastApprovedIds.add(d.id);
+          document.getElementById('depMsg').textContent = `✅ ${d.amount} ETB approved!`;
+        }
       });
+      document.getElementById('depHistory').innerHTML = deps.length
+        ? deps.map(d => `<div>• ${d.id}: <strong>${d.amount} ETB</strong> — <span style="color:${String(d.status).toLowerCase().includes('app')?'#2fd154':'#facc15'}">${d.status}</span></div>`).join('')
+        : I18N[lang].none;
     }
 
-    async function runInternetEngine(forceToast) {
-      document.getElementById('syncStatus').innerHTML = '<span class="live-dot"></span>Syncing...';
-      const collected = [];
-      const seen = new Set();
-
-      await Promise.all(ESPN_LEAGUES.map(async (lg) => {
+    async function syncWalletNow(showMsg) {
+      if (!myId) return;
+      const endpoints = [`/api/user/${encodeURIComponent(myId)}`, `/api/wallet/${encodeURIComponent(myId)}`];
+      for (const url of endpoints) {
         try {
-          const resp = await fetch(lg.url, { cache: 'no-store' });
-          if (!resp.ok) return;
-          const data = await resp.json();
-          const events = Array.isArray(data.events) ? data.events : [];
-          for (const ev of events) {
-            const id = String(ev.id || ev.name || '');
-            if (!id || seen.has(id)) continue;
-            seen.add(id);
-            const comp = ev.competitions && ev.competitions[0];
-            const competitors = comp && comp.competitors ? comp.competitors : [];
-            const homeC = competitors.find(c => c.homeAway === 'home') || competitors[0];
-            const awayC = competitors.find(c => c.homeAway === 'away') || competitors[1];
-            if (!homeC || !awayC) continue;
-            const st = (ev.status && ev.status.type && ev.status.type.state) || 'pre';
-            const detail = (ev.status && ev.status.type && ev.status.type.shortDetail) || '';
-            const clock = Number(ev.status?.clock || 0);
-            const hScore = Number(homeC.score || 0);
-            const aScore = Number(awayC.score || 0);
-            const odds = computeOddsFromMatch(id, st, hScore, aScore, clock);
-            collected.push({
-              id,
-              mode: st === 'in' ? 'live' : 'up',
-              league: lg.league,
-              home: homeC.team?.shortDisplayName || homeC.team?.displayName || 'Home',
-              away: awayC.team?.shortDisplayName || awayC.team?.displayName || 'Away',
-              score: st === 'pre' ? '' : `${hScore} - ${aScore}`,
-              kick: detail || 'Scheduled',
-              ...odds
-            });
+          const r = await fetch(url, { cache: 'no-store' });
+          if (!r.ok) continue;
+          const d = await r.json();
+          const payload = d.user || d;
+          if (payload && (typeof payload.balance !== 'undefined' || payload.deposits)) {
+            applyUserPayload(payload);
+            if (showMsg) document.getElementById('depMsg').textContent = '🔄 Synced!';
+            break;
           }
         } catch {}
-      }));
-
-      try {
-        const sResp = await fetch('https://www.thesportsdb.com/api/v1/json/3/livescore.php?s=Soccer', { cache: 'no-store' });
-        if (sResp.ok) {
-          const sData = await sResp.json();
-          const lives = Array.isArray(sData.events) ? sData.events : [];
-          for (const ev of lives) {
-            const id = 'tsdb_' + String(ev.idEvent || ev.strEvent || '');
-            if (seen.has(id)) continue;
-            seen.add(id);
-            const hScore = Number(ev.intHomeScore || 0);
-            const aScore = Number(ev.intAwayScore || 0);
-            const minNum = Number(String(ev.strProgress || '0').replace(/\D/g, '')) || 45;
-            const odds = computeOddsFromMatch(id, 'in', hScore, aScore, minNum);
-            collected.push({
-              id,
-              mode: 'live',
-              league: ev.strLeague || 'World Live Soccer',
-              home: ev.strHomeTeam || 'Home',
-              away: ev.strAwayTeam || 'Away',
-              score: `${hScore} - ${aScore}`,
-              kick: `LIVE ${ev.strProgress || ''}`.trim(),
-              ...odds
-            });
-          }
-        }
-      } catch {}
-
-      if (collected.length) {
-        collected.sort((a, b) => (a.mode === 'live' ? -1 : 1) - (b.mode === 'live' ? -1 : 1));
-        worldMatches = collected;
       }
-      applyMarketDrift();
-      const nowStr = new Date().toLocaleTimeString();
-      const liveCount = worldMatches.filter(m => m.mode === 'live').length;
-      document.getElementById('syncStatus').innerHTML = `<span class="live-dot"></span>${worldMatches.length} Matches (${liveCount} LIVE) • ${nowStr}`;
-      renderSports();
-      if (forceToast) document.getElementById('sportsMsg').textContent = `✅ ${worldMatches.length} ጨዋታዎችና ኦዶች ተዘምነዋል።`;
+      if (socket && socket.connected) socket.emit('request_user_data', { userId: myId });
     }
-
-    function dirClass(matchId, key, val) {
-      const prev = prevOddsMap[matchId]?.[key];
-      if (prev == null || prev === val) return '';
-      return val > prev ? 'up' : 'dn';
-    }
-    function dirArrow(matchId, key, val) {
-      const prev = prevOddsMap[matchId]?.[key];
-      if (prev == null || prev === val) return '';
-      return val > prev ? ' ▲' : ' ▼';
-    }
-
-    function setSportsFilter(f) {
-      sportsFilter = f;
-      ['all','live','up'].forEach(k => document.getElementById('flt' + k[0].toUpperCase() + k.slice(1)).classList.toggle('active', k === f));
-      renderSports();
-    }
-
-    function renderSports() {
-      const q = (document.getElementById('matchSearch')?.value || '').trim().toLowerCase();
-      const liveCnt = worldMatches.filter(m => m.mode === 'live').length;
-      const upCnt = worldMatches.filter(m => m.mode === 'up').length;
-      document.getElementById('cntAll').textContent = worldMatches.length;
-      document.getElementById('cntLive').textContent = liveCnt;
-      document.getElementById('cntUp').textContent = upCnt;
-
-      const leagues = ['All', ...new Set(worldMatches.map(m => m.league))];
-      document.getElementById('leagueChips').innerHTML = leagues.map(l =>
-        `<button class="lchip ${selectedLeague===l?'active':''}" onclick="selectedLeague='${l.replace(/'/g,"\\'")}';renderSports();">${l}</button>`
-      ).join('');
-
-      const list = worldMatches.filter(m => {
-        if (sportsFilter === 'live' && m.mode !== 'live') return false;
-        if (sportsFilter === 'up' && m.mode !== 'up') return false;
-        if (selectedLeague !== 'All' && m.league !== selectedLeague) return false;
-        if (q && !`${m.league} ${m.home} ${m.away}`.toLowerCase().includes(q)) return false;
-        return true;
-      });
-
-      document.getElementById('matchesList').innerHTML = list.map(m => `
-        <div class="match-card ${m.mode==='live'?'is-live':''}">
-          <div class="match-top"><span>${m.league}</span><span>${m.kick}</span></div>
-          <div class="match-teams">
-            <span>${m.home} vs ${m.away}</span>
-            ${m.score ? `<span class="score-tag">${m.score}</span>` : ''}
-          </div>
-          <div class="odds-row">
-            <button class="odd-btn ${dirClass(m.id,'w1',m.w1)} ${slipMap[m.id]?.pick==='W1'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W1',${m.w1})">W1${dirArrow(m.id,'w1',m.w1)}<br>${m.w1}</button>
-            <button class="odd-btn ${dirClass(m.id,'x',m.x)} ${slipMap[m.id]?.pick==='X'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','X',${m.x})">X${dirArrow(m.id,'x',m.x)}<br>${m.x}</button>
-            <button class="odd-btn ${dirClass(m.id,'w2',m.w2)} ${slipMap[m.id]?.pick==='W2'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','W2',${m.w2})">W2${dirArrow(m.id,'w2',m.w2)}<br>${m.w2}</button>
-          </div>
-          <div class="odds-sub">
-            <button class="odd-btn ${dirClass(m.id,'o25',m.o25)} ${slipMap[m.id]?.pick==='O2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','O2.5',${m.o25})">O2.5${dirArrow(m.id,'o25',m.o25)}<br>${m.o25}</button>
-            <button class="odd-btn ${dirClass(m.id,'u25',m.u25)} ${slipMap[m.id]?.pick==='U2.5'?'picked':''}" onclick="togglePick('${m.id}','${m.home} vs ${m.away}','U2.5',${m.u25})">U2.5${dirArrow(m.id,'u25',m.u25)}<br>${m.u25}</button>
-          </div>
-        </div>
-      `).join('') || '<div class="sub">ምንም ጨዋታ አልተገኘም።</div>';
-      updateSlipSummary();
-    }
-
-    function togglePick(matchId, label, pick, odd) {
-      if (slipMap[matchId] && slipMap[matchId].pick === pick) delete slipMap[matchId];
-      else slipMap[matchId] = { matchId, label, pick, odd };
-      renderSports();
-    }
-
-    function updateSlipSummary() {
-      const vals = Object.values(slipMap);
-      document.getElementById('slipCount').textContent = vals.length;
-      const totalOdd = vals.reduce((a, b) => a * Number(b.odd), 1);
-      document.getElementById('slipOdd').textContent = totalOdd.toFixed(2) + 'x';
-      document.getElementById('slipItems').innerHTML = vals.length
-        ? vals.map(v => `<div>• ${v.label} → <strong>${v.pick}</strong> @ ${v.odd}</div>`).join('')
-        : 'ምንም ምርጫ አልተመረጠም።';
-    }
-
-    function submitSportsBet() {
-      const stake = Number(document.getElementById('slipStake').value || 20);
-      const vals = Object.values(slipMap);
-      if (!vals.length) { document.getElementById('sportsMsg').textContent = '⚠️ ቢያንስ 1 ጨዋታ ይምረጡ።'; return; }
-      const totalOdd = Number(vals.reduce((a, b) => a * Number(b.odd), 1).toFixed(2));
-      const curBal = Number(document.getElementById('balance').textContent || 0);
-      if (curBal < stake) { document.getElementById('sportsMsg').textContent = '⚠️ በቂ ባላንስ የለዎትም።'; return; }
-      const impliedProb = Math.min(0.85, Math.max(0.02, 1 / totalOdd));
-      const won = Math.random() < impliedProb;
-      const payout = won ? Number((stake * totalOdd).toFixed(2)) : 0;
-      document.getElementById('balance').textContent = (curBal - stake + payout).toFixed(2);
-      const row = `<div>• <strong>${vals.length} Leg</strong> (${stake} ETB @ ${totalOdd}x) → <strong style="color:${won?'#2fd154':'#f87171'}">${won?'WON':'LOST'} (${payout} ETB)</strong></div>`;
-      const hist = document.getElementById('sportsSlipsHist');
-      hist.innerHTML = row + (hist.textContent.includes('ምንም') ? '' : hist.innerHTML);
-      document.getElementById('sportsMsg').textContent = won ? `🏆 በእድል አሸነፉ! +${payout} ETB` : `❌ በዚህ ዙር አላሸነፉም (${totalOdd}x)`;
-      slipMap = {}; renderSports();
-    }
-
-    setInterval(() => {
-      if (document.getElementById('tab-sports').classList.contains('active')) {
-        applyMarketDrift();
-        renderSports();
-      }
-    }, 15000);
-    setInterval(() => runInternetEngine(false), 60000);
+    setInterval(() => syncWalletNow(false), 3000);
 
     // --- AVIATOR ---
     function setVal(id, v) { document.getElementById(id).value = v; updateGoSubs(); }
@@ -620,7 +438,7 @@
         const d = await r.json(); if (!d.ok) return;
         p.cashed = true; p.lastWin = Number(d.payout || 0);
         const row = av.liveBots.find(x => x.id === 'me_' + panelNo); if (row && d.win) { row.cashedAt = d.cashMult; row.win = p.lastWin; }
-        updateGoSubs(); document.getElementById('aviatorMsg').textContent = `✅ በቃኝ! Cash Out: ${p.lastWin.toFixed(2)} ETB`; return;
+        updateGoSubs(); document.getElementById('aviatorMsg').textContent = `✅ Cash Out: ${p.lastWin.toFixed(2)} ETB`; return;
       }
       const bet = Number(document.getElementById('aBet' + panelNo).value || 16);
       const r = await fetch('/api/casino/play', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, game: 'crash_start', bet, slot: panelNo }) });
@@ -677,7 +495,7 @@
         diceGroup.rolling = false; let best = { id: null, roll: 0 };
         diceGroup.players.forEach(p => { p.roll = 1 + Math.floor(Math.random() * 6); if (p.roll > best.roll) best = { id: p.id, roll: p.roll }; });
         diceGroup.winnerId = best.id; renderDiceSeats();
-        document.getElementById('diceMsg').textContent = `🏆 ${diceGroup.players.find(p => p.id === best.id).name} አሸነፈ!`;
+        document.getElementById('diceMsg').textContent = `🏆 ${diceGroup.players.find(p => p.id === best.id).name}`;
       }, 800);
     }
     function drawDiceFrame() {
@@ -700,13 +518,24 @@
       const amount = Number(document.getElementById('depAmount').value); const sms = document.getElementById('depSms').value.trim();
       const r = await fetch('/api/deposit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, sms }) });
       const d = await r.json(); document.getElementById('depMsg').textContent = d.ok ? `⏳ ${d.deposit.id}` : d.error;
+      setTimeout(() => syncWalletNow(false), 1200);
     }
     async function submitWithdraw() {
       const amount = Number(document.getElementById('wdAmount').value); const phone = document.getElementById('wdPhone').value.trim() || myPhone;
       const r = await fetch('/api/withdraw', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: myId, name: myName, amount, phone }) });
       const d = await r.json(); document.getElementById('wdMsg').textContent = d.ok ? `⏳ ${d.withdrawal.id}` : d.error;
+      setTimeout(() => syncWalletNow(false), 1200);
     }
     function joinStake(stake) { currentStake = Number(stake); document.querySelectorAll('.stake-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.stake) === currentStake)); socket.emit('join_room', currentStake); }
+    function pickRandomCard() {
+      if (!currentRoom) return;
+      const free = [];
+      for (let i = 1; i <= 600; i++) if (!currentRoom.takenCards?.[i]) free.push(i);
+      if (!free.length) return;
+      const pick = free[Math.floor(Math.random() * free.length)];
+      socket.emit('select_card', { stake: currentStake, cardNumber: pick });
+      document.getElementById('gameMsg').textContent = `🎲 #${pick}`;
+    }
     function renderWinner(w) { const el = document.getElementById('winnerBanner'); if (!w || !w.name) { el.style.display = 'none'; return; } el.style.display = 'block'; el.innerHTML = `🏆 ${w.name} • #${w.cardNum} • ${Number(w.prize || 0).toFixed(2)} ETB`; }
     function renderRoom(room) {
       currentRoom = room; document.getElementById('roundId').textContent = room.roundId; document.getElementById('statusText').textContent = room.status;
@@ -714,7 +543,7 @@
       document.getElementById('totalPot').textContent = room.totalPot; document.getElementById('prizePool').textContent = room.prizePool;
       const called = room.calledNumbers || [];
       document.getElementById('lastCall').textContent = called.length ? called[called.length - 1] : '-';
-      document.getElementById('calledHistory').innerHTML = called.slice().reverse().map(n => `<span class="cball">${n}</span>`).join('') || '<span class="sub">ገና አልተጠራም</span>';
+      document.getElementById('calledHistory').innerHTML = called.slice().reverse().map(n => `<span class="cball">${n}</span>`).join('') || `<span class="sub">${I18N[lang].none}</span>`;
       renderWinner(room.winningCard || room.lastWinner);
       const grid = document.getElementById('grid600'); grid.innerHTML = '';
       for (let i = 1; i <= 600; i++) {
@@ -726,18 +555,22 @@
       }
       const set = new Set(called);
       const mine = room.players?.[myId]?.cards || [];
-      document.getElementById('myCards').innerHTML = mine.map(c => `<div class="sub">ካርቴላ #${c.number}</div><div class="board">${c.grid.flat().map(v => `<div class="cell ${(v==='FREE'||set.has(v))?'hit':''}">${v}</div>`).join('')}</div>`).join('') || '<div class="sub">ገና ካርቴላ አልመረጡም።</div>';
+      document.getElementById('myCardCount').textContent = mine.length;
+      document.getElementById('myCards').innerHTML = mine.map(c => {
+        const hits = c.grid.flat().filter(v => v === 'FREE' || set.has(v)).length;
+        return `<div class="sub">ካርቴላ #${c.number} • Hits: <strong>${hits}/25</strong></div><div class="board">${c.grid.flat().map(v => `<div class="cell ${(v==='FREE'||set.has(v))?'hit':''}">${v}</div>`).join('')}</div>`;
+      }).join('') || `<div class="sub">${I18N[lang].noCard}</div>`;
     }
-    socket.on('connect', () => { socket.emit('auth', { initData: tg ? tg.initData : '', devUser: userObj }); joinStake(currentStake); });
-    socket.on('user_data', (u) => {
-      myName = u.name || myName; myPhone = u.phone || '';
-      document.getElementById('userName').textContent = `${myName} (${u.id})`; document.getElementById('userPhone').textContent = myPhone || 'ያልተጋራ';
-      document.getElementById('balance').textContent = Number(u.balance || 0).toFixed(2);
-      if (u.depositPhone) document.getElementById('depPhone').textContent = u.depositPhone;
-      document.getElementById('depHistory').innerHTML = (u.deposits || []).map(d => `<div>• ${d.id}: <strong>${d.amount} ETB</strong> — ${d.status}</div>`).join('') || 'ምንም የለም';
+    socket.on('connect', () => {
+      document.getElementById('syncBadge').textContent = '● Live';
+      socket.emit('auth', { initData: tg ? tg.initData : '', devUser: userObj });
+      joinStake(currentStake);
+      syncWalletNow(false);
     });
-    socket.on('balance_update', (bal) => { document.getElementById('balance').textContent = Number(bal || 0).toFixed(2); });
-    socket.on('deposits_update', (list) => { document.getElementById('depHistory').innerHTML = (list || []).map(d => `<div>• ${d.id}: <strong>${d.amount} ETB</strong> — ${d.status}</div>`).join('') || 'ምንም የለም'; });
+    socket.on('disconnect', () => { document.getElementById('syncBadge').textContent = '○ Sync'; });
+    socket.on('user_data', applyUserPayload);
+    socket.on('balance_update', (bal) => { document.getElementById('balance').textContent = Number(bal || 0).toFixed(2); syncWalletNow(false); });
+    socket.on('deposits_update', (list) => { applyUserPayload({ deposits: list }); syncWalletNow(false); });
     socket.on('room_state', renderRoom);
     socket.on('winner_announced', ({ stake, winner }) => { if (stake === currentStake) renderWinner(winner); });
     socket.on('countdown', ({ stake, countdown }) => { if (stake === currentStake && currentRoom) document.getElementById('countdown').textContent = currentRoom.status === 'countdown' ? Number(countdown || 0) + BONUS_PICK_SECONDS : countdown; });
