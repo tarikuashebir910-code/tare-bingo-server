@@ -32,10 +32,11 @@ const LEGACY_DB_FILE = path.join(__dirname, 'data.json');
 
 let db = {
   users: {},
-  ledger: { deposits: 0, withdrawals: 0, commission: 0 },
+  ledger: { deposits: 0, withdrawals: 0, commission: 0, casinoVolume: 0, casinoProfit: 0 },
   deposits: {},
   withdrawals: {},
-  usedSmsRefs: {}
+  usedSmsRefs: {},
+  casinoHistory: {}
 };
 
 function loadDb() {
@@ -50,11 +51,14 @@ function loadDb() {
       ledger: {
         deposits: Number(parsed.ledger?.deposits || 0),
         withdrawals: Number(parsed.ledger?.withdrawals || 0),
-        commission: Number(parsed.ledger?.commission || 0)
+        commission: Number(parsed.ledger?.commission || 0),
+        casinoVolume: Number(parsed.ledger?.casinoVolume || 0),
+        casinoProfit: Number(parsed.ledger?.casinoProfit || 0)
       },
       deposits: parsed.deposits || {},
       withdrawals: parsed.withdrawals || {},
-      usedSmsRefs: parsed.usedSmsRefs || {}
+      usedSmsRefs: parsed.usedSmsRefs || {},
+      casinoHistory: parsed.casinoHistory || {}
     };
   } catch (e) {
     console.error('[DB_LOAD_ERR]', e.message);
@@ -224,6 +228,9 @@ function startMenuKeyboard() {
         { text: '💰 ዲፖዚት', callback_data: 'dep_start' },
         { text: '💸 ወጪ', callback_data: 'wd_start' },
         { text: '👛 ባላንስ', callback_data: 'bal_check' }
+      ],
+      [
+        { text: '🎰 ካሲኖ & ቨርቹዋል', web_app: { url: WEBAPP_URL } }
       ]
     ]
   };
@@ -327,7 +334,8 @@ if (bot) {
       `⏳ Pending: Dep ${pDep} | Wd ${pWd}\n` +
       `💰 Deposits: ${db.ledger.deposits.toFixed(2)} Birr\n` +
       `💸 Withdrawals: ${db.ledger.withdrawals.toFixed(2)} Birr\n` +
-      `🏦 Commission: ${db.ledger.commission.toFixed(2)} Birr\n` +
+      `🏦 Bingo Comm: ${db.ledger.commission.toFixed(2)} Birr\n` +
+      `🎰 Casino Vol: ${Number(db.ledger.casinoVolume || 0).toFixed(2)} | Net: ${Number(db.ledger.casinoProfit || 0).toFixed(2)} Birr\n` +
       `🌐 Mini App: ${WEBAPP_URL}`;
     bot.sendMessage(msg.chat.id, text, { reply_markup: startMenuKeyboard() }).catch(() => {});
   });
@@ -438,6 +446,163 @@ if (bot) {
   });
 }
 
+// --- CASINO & VIRTUAL ENGINE (SERVER-VERIFIED) ---
+const activeMinesSessions = {};
+
+function recordCasinoPlay(userId, game, bet, payout, summary) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const b = Number(bet);
+  const p = Number(payout);
+  db.ledger.casinoVolume = Number((Number(db.ledger.casinoVolume || 0) + b).toFixed(2));
+  db.ledger.casinoProfit = Number((Number(db.ledger.casinoProfit || 0) + (b - p)).toFixed(2));
+  if (!db.casinoHistory[key]) db.casinoHistory[key] = [];
+  db.casinoHistory[key].unshift({
+    id: 'C' + Date.now() + Math.floor(Math.random() * 99),
+    game, bet: b, payout: p, summary,
+    time: new Date().toLocaleTimeString()
+  });
+  db.casinoHistory[key] = db.casinoHistory[key].slice(0, 30);
+  writeDbNow();
+  io.to(`user_${key}`).emit('balance_update', u.balance);
+  io.to(`user_${key}`).emit('casino_history', db.casinoHistory[key]);
+}
+
+function playDice(userId, bet, target) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const amt = Number(bet);
+  const tgt = Math.max(10, Math.min(90, Number(target) || 50));
+  if (isNaN(amt) || amt < 5) return { ok: false, error: 'ቢያንስ 5 Birr።' };
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const roll = Number((crypto.randomInt(0, 10000) / 100).toFixed(2));
+  const win = roll < tgt;
+  const mult = win ? Number((95 / tgt).toFixed(2)) : 0;
+  const payout = win ? Number((amt * mult).toFixed(2)) : 0;
+  u.balance = Number((u.balance + payout).toFixed(2));
+  recordCasinoPlay(key, 'Dice', amt, payout, `${win ? 'WIN' : 'LOSS'} roll ${roll} (<${tgt})`);
+  return { ok: true, roll, win, mult, payout, balance: u.balance };
+}
+
+function playCrash(userId, bet, cashoutAt) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const amt = Number(bet);
+  const target = Math.max(1.1, Math.min(20, Number(cashoutAt) || 2.0));
+  if (isNaN(amt) || amt < 5) return { ok: false, error: 'ቢያንስ 5 Birr።' };
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const r = crypto.randomInt(1, 10000) / 10000;
+  const crashPoint = Number(Math.max(1.0, Math.min(25, 0.96 / (1 - r * 0.96))).toFixed(2));
+  const win = crashPoint >= target;
+  const payout = win ? Number((amt * target).toFixed(2)) : 0;
+  u.balance = Number((u.balance + payout).toFixed(2));
+  recordCasinoPlay(key, 'Crash', amt, payout, `${win ? 'CASHED' : 'CRASH'} @${crashPoint}x (target ${target}x)`);
+  return { ok: true, crashPoint, target, win, payout, balance: u.balance };
+}
+
+function playSpin(userId, bet) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const amt = Number(bet);
+  if (isNaN(amt) || amt < 5) return { ok: false, error: 'ቢያንስ 5 Birr።' };
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const slices = [
+    { label: '0x', mult: 0 }, { label: '1.2x', mult: 1.2 }, { label: '0.5x', mult: 0.5 },
+    { label: '2x', mult: 2 }, { label: '0x', mult: 0 }, { label: '3x', mult: 3 },
+    { label: '1.5x', mult: 1.5 }, { label: '5x', mult: 5 }
+  ];
+  const idx = crypto.randomInt(0, slices.length);
+  const pick = slices[idx];
+  const payout = Number((amt * pick.mult).toFixed(2));
+  u.balance = Number((u.balance + payout).toFixed(2));
+  recordCasinoPlay(key, 'Spin Wheel', amt, payout, `${pick.label}`);
+  return { ok: true, index: idx, slice: pick, payout, balance: u.balance };
+}
+
+function startMines(userId, bet, minesCount = 4) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const amt = Number(bet);
+  const mCount = Math.max(2, Math.min(10, Number(minesCount) || 4));
+  if (isNaN(amt) || amt < 5) return { ok: false, error: 'ቢያንስ 5 Birr።' };
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const mines = new Set();
+  while (mines.size < mCount) mines.add(crypto.randomInt(0, 25));
+  activeMinesSessions[key] = { bet: amt, minesCount: mCount, mines: Array.from(mines), revealed: [], active: true };
+  writeDbNow();
+  io.to(`user_${key}`).emit('balance_update', u.balance);
+  return { ok: true, bet: amt, minesCount: mCount, balance: u.balance };
+}
+
+function revealMines(userId, cell) {
+  const key = String(userId);
+  const sess = activeMinesSessions[key];
+  if (!sess || !sess.active) return { ok: false, error: 'ንቁ Mines ጨዋታ የለም።' };
+  const idx = Number(cell);
+  if (idx < 0 || idx > 24 || sess.revealed.includes(idx)) return { ok: false, error: 'የተከፈተ ሳጥን ነው።' };
+  if (sess.mines.includes(idx)) {
+    sess.active = false;
+    recordCasinoPlay(key, 'Mines', sess.bet, 0, `BOOM @${idx + 1}`);
+    return { ok: true, boom: true, mines: sess.mines, balance: ensureUser(key).balance };
+  }
+  sess.revealed.push(idx);
+  const safeSteps = sess.revealed.length;
+  const mult = Number((1 + safeSteps * (sess.minesCount * 0.14)).toFixed(2));
+  const potential = Number((sess.bet * mult).toFixed(2));
+  return { ok: true, boom: false, revealed: sess.revealed, mult, potential };
+}
+
+function cashoutMines(userId) {
+  const key = String(userId);
+  const sess = activeMinesSessions[key];
+  if (!sess || !sess.active || !sess.revealed.length) return { ok: false, error: 'Cash out ለማድረግ ቢያንስ 1 ሳጥን ይክፈቱ።' };
+  sess.active = false;
+  const mult = Number((1 + sess.revealed.length * (sess.minesCount * 0.14)).toFixed(2));
+  const payout = Number((sess.bet * mult).toFixed(2));
+  const u = ensureUser(key);
+  u.balance = Number((u.balance + payout).toFixed(2));
+  recordCasinoPlay(key, 'Mines', sess.bet, payout, `CASHOUT ${mult}x`);
+  return { ok: true, payout, mult, mines: sess.mines, balance: u.balance };
+}
+
+const virtualState = {
+  raceId: 1,
+  runners: ['⚡ Bolt', '🔥 Blaze', '🌪️ Storm', '💎 Nova', '🦁 Leo', '🐺 Rex'],
+  odds: { 0: 2.2, 1: 3.1, 2: 3.8, 3: 4.5, 4: 5.2, 5: 6.4 },
+  bets: {}, // userId -> { runnerIndex, amount }
+  lastResult: null
+};
+
+function playVirtualRace(userId, runnerIndex, bet) {
+  const key = String(userId);
+  const u = ensureUser(key);
+  const amt = Number(bet);
+  const rIdx = Number(runnerIndex);
+  if (isNaN(amt) || amt < 5) return { ok: false, error: 'ቢያንስ 5 Birr።' };
+  if (rIdx < 0 || rIdx > 5) return { ok: false, error: 'ተወዳዳሪ ይምረጡ።' };
+  if (u.balance < amt) return { ok: false, error: 'በቂ ባላንስ የለም።' };
+  u.balance = Number((u.balance - amt).toFixed(2));
+  const scores = virtualState.runners.map((_, i) => crypto.randomInt(50, 100) + (6 - i) * 2);
+  const winnerIdx = scores.indexOf(Math.max(...scores));
+  const odd = virtualState.odds[rIdx] || 2.5;
+  const win = winnerIdx === rIdx;
+  const payout = win ? Number((amt * odd).toFixed(2)) : 0;
+  u.balance = Number((u.balance + payout).toFixed(2));
+  virtualState.lastResult = {
+    raceId: virtualState.raceId++,
+    winnerIndex: winnerIdx,
+    winnerName: virtualState.runners[winnerIdx],
+    scores
+  };
+  recordCasinoPlay(key, 'Virtual Race', amt, payout, `${virtualState.runners[rIdx]} vs ${virtualState.lastResult.winnerName}`);
+  return { ok: true, result: virtualState.lastResult, win, payout, balance: u.balance };
+}
+
+// --- BINGO ROOMS ---
 const rooms = {};
 const cardLocks = new Set();
 [5, 10, 20, 50, 100].forEach(stake => {
@@ -523,14 +688,13 @@ function finishRound(stake, winnerInfo) {
 app.get('/health', (req, res) => res.json({ ok: true, webappUrl: WEBAPP_URL, dbFile: DB_FILE }));
 app.get('/api/user/:id', (req, res) => {
   const u = ensureUser(req.params.id);
-  res.json({ ok: true, id: String(req.params.id), name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals });
+  res.json({ ok: true, id: String(req.params.id), name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, casinoHistory: db.casinoHistory[String(req.params.id)] || [] });
 });
 app.post('/api/phone', (req, res) => {
   const { userId, name, phone } = req.body || {};
   if (!userId || !phone) return res.status(400).json({ ok: false, error: 'Phone required' });
   const u = ensureUser(userId, name || 'Player', String(phone).trim());
-  writeDbNow();
-  emitUserProfile(userId);
+  writeDbNow(); emitUserProfile(userId);
   res.json({ ok: true, phone: u.phone });
 });
 app.post('/api/deposit', (req, res) => {
@@ -554,9 +718,7 @@ app.post('/api/deposit/approve', (req, res) => {
   dep.status = 'approved';
   if (dep.sms) db.usedSmsRefs[dep.sms.toUpperCase()] = depId;
   creditUserBalance(dep.userId, dep.amount, dep);
-  if (bot) {
-    bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! ባላንስ: ${db.users[dep.userId].balance.toFixed(2)}`).catch(() => {});
-  }
+  if (bot) bot.sendMessage(dep.userId, `✅ ዲፖዚትዎ (${dep.amount} Birr) ጸድቋል! ባላንስ: ${db.users[dep.userId].balance.toFixed(2)}`).catch(() => {});
   res.json({ ok: true, balance: db.users[dep.userId].balance, deposit: dep });
 });
 app.post('/api/deposit/reject', (req, res) => {
@@ -568,12 +730,33 @@ app.post('/api/deposit/reject', (req, res) => {
   const u = ensureUser(dep.userId, dep.name);
   const idx = u.deposits.findIndex(d => d.id === dep.id);
   if (idx >= 0) u.deposits[idx].status = 'Rejected';
-  writeDbNow();
-  io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
-  if (bot) {
-    bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
-  }
+  writeDbNow(); io.to(`user_${dep.userId}`).emit('deposits_update', u.deposits);
+  if (bot) bot.sendMessage(dep.userId, `❌ ዲፖዚትዎ (${dep.amount} Birr) አልጸደቀም።`).catch(() => {});
   res.json({ ok: true, deposit: dep });
+});
+
+app.post('/api/casino/play', (req, res) => {
+  const { userId, game, bet, target, cashoutAt, minesCount, cell } = req.body || {};
+  if (!userId) return res.status(400).json({ ok: false, error: 'User required' });
+  let r;
+  if (game === 'dice') r = playDice(userId, bet, target);
+  else if (game === 'crash') r = playCrash(userId, bet, cashoutAt);
+  else if (game === 'spin') r = playSpin(userId, bet);
+  else if (game === 'mines_start') r = startMines(userId, bet, minesCount);
+  else if (game === 'mines_reveal') r = revealMines(userId, cell);
+  else if (game === 'mines_cashout') r = cashoutMines(userId);
+  else return res.status(400).json({ ok: false, error: 'Unknown game' });
+  if (!r.ok) return res.status(400).json(r);
+  res.json(r);
+});
+
+app.get('/api/virtual/state', (req, res) => res.json({ ok: true, virtual: virtualState }));
+app.post('/api/virtual/bet', (req, res) => {
+  const { userId, runnerIndex, bet } = req.body || {};
+  if (!userId) return res.status(400).json({ ok: false, error: 'User required' });
+  const r = playVirtualRace(userId, runnerIndex, bet);
+  if (!r.ok) return res.status(400).json(r);
+  res.json(r);
 });
 
 io.on('connection', (socket) => {
@@ -585,6 +768,7 @@ io.on('connection', (socket) => {
     const u = ensureUser(id, displayName);
     saveDb(); socket.data.telegramId = id; socket.join(`user_${id}`);
     socket.emit('user_data', { id, name: u.name, phone: u.phone || '', balance: u.balance, gamesPlayed: u.gamesPlayed, deposits: u.deposits, withdrawals: u.withdrawals, depositPhone: DEPOSIT_PHONE });
+    socket.emit('casino_history', db.casinoHistory[id] || []);
   });
   socket.on('join_room', (stake) => { const room = rooms[Number(stake)]; if (!room) return; socket.join(`room_${room.stake}`); socket.emit('room_state', roomSnapshot(room)); });
   socket.on('select_card', ({ stake, cardNumber }) => {
